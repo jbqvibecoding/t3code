@@ -42,6 +42,8 @@ export class T3Host implements AsyncDisposable {
   readonly #folder: string;
   readonly #port: number;
   #server: NodeChildProcess.ChildProcess | undefined;
+  /** A test run that is cut short must not leave a server behind. */
+  readonly #killOnExit = () => void this.#server?.kill("SIGKILL");
 
   private constructor(folder: string, port: number) {
     this.#folder = folder;
@@ -53,6 +55,7 @@ export class T3Host implements AsyncDisposable {
   static async start(agents: Readonly<Record<string, string>> = {}): Promise<T3Host> {
     const folder = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-host-gateway-"));
     const host = new T3Host(folder, await freePort());
+    process.once("exit", host.#killOnExit);
     const agent = (script: string) => ({
       driver: "acpRegistry",
       enabled: true,
@@ -125,7 +128,10 @@ export class T3Host implements AsyncDisposable {
       .trim();
   }
 
-  /** Approves a sign-in page as its user does. Returns where the browser is sent next. */
+  /**
+   * Approves a sign-in page as its user does, so that nothing runs without their approval. Returns
+   * where the browser is sent next.
+   */
   async approveSignIn(page: URL): Promise<string> {
     const pairing = JSON.parse(await this.t3("auth", "pairing", "create", "--json")) as {
       readonly credential: string;
@@ -135,7 +141,7 @@ export class T3Host implements AsyncDisposable {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         authorization: Object.fromEntries(page.searchParams),
-        decision: { _tag: "pairing-code", access: "full-access", code: pairing.credential },
+        decision: { _tag: "pairing-code", access: "approval-required", code: pairing.credential },
       }),
     });
     if (!response.ok) throw new Error(`The host refused the sign-in: ${await response.text()}`);
@@ -144,6 +150,7 @@ export class T3Host implements AsyncDisposable {
 
   async [Symbol.asyncDispose](): Promise<void> {
     await this.crash();
+    process.off("exit", this.#killOnExit);
     await NodeFSP.rm(this.#folder, { recursive: true, force: true, maxRetries: 5 });
   }
 
