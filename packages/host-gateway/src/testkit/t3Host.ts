@@ -42,8 +42,6 @@ export class T3Host implements AsyncDisposable {
   readonly #folder: string;
   readonly #port: number;
   #server: NodeChildProcess.ChildProcess | undefined;
-  /** A test run that is cut short must not leave a server behind. */
-  readonly #killOnExit = () => void this.#server?.kill("SIGKILL");
 
   private constructor(folder: string, port: number) {
     this.#folder = folder;
@@ -51,11 +49,10 @@ export class T3Host implements AsyncDisposable {
     this.origin = `http://127.0.0.1:${port}`;
   }
 
-  /** `agents` adds ACP agents by instance id, each a script this Node runs. */
-  static async start(agents: Readonly<Record<string, string>> = {}): Promise<T3Host> {
+  /** Nothing runs until `boot`. `agents` adds ACP agents by instance id, each a script. */
+  static async create(agents: Readonly<Record<string, string>> = {}): Promise<T3Host> {
     const folder = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-host-gateway-"));
     const host = new T3Host(folder, await freePort());
-    process.once("exit", host.#killOnExit);
     const agent = (script: string) => ({
       driver: "acpRegistry",
       enabled: true,
@@ -76,7 +73,6 @@ export class T3Host implements AsyncDisposable {
         },
       }),
     );
-    await host.boot();
     return host;
   }
 
@@ -150,7 +146,6 @@ export class T3Host implements AsyncDisposable {
 
   async [Symbol.asyncDispose](): Promise<void> {
     await this.crash();
-    process.off("exit", this.#killOnExit);
     await NodeFSP.rm(this.#folder, { recursive: true, force: true, maxRetries: 5 });
   }
 

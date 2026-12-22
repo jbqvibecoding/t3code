@@ -1,4 +1,4 @@
-import { expect, it } from "vite-plus/test";
+import { expect, it, type TestContext } from "vite-plus/test";
 
 import type { Answers, Question } from "./hostConnection.ts";
 import { FileStore, type WaitingOn } from "./taskStore.ts";
@@ -21,14 +21,22 @@ async function answer(gateway: GatewayRun, taskId: string, waitingOn: WaitingOn)
   await gateway.tracker.answer(taskId, waitingOn.key, firstOptions(waitingOn.questions));
 }
 
+/** A test that times out never leaves its `await using`, and a host left running holds up vitest. */
+async function startHost({ onTestFinished }: TestContext): Promise<T3Host> {
+  const host = await T3Host.create();
+  onTestFinished(() => host[Symbol.asyncDispose]());
+  await host.boot();
+  return host;
+}
+
 async function signedInStore(host: T3Host): Promise<FileStore> {
   const store = new FileStore(host.file("gateway.json"));
   await signIn(host, store);
   return store;
 }
 
-it.concurrent("tells the user once what the agent asks, and goes on when they approve it", async () => {
-  await using host = await T3Host.start();
+it.concurrent("tells the user once what the agent asks, and goes on when they approve it", async (context) => {
+  const host = await startHost(context);
   await using gateway = await GatewayRun.open(host, await signedInStore(host));
   await gateway.tracker.start(replayed("Write a file", "approval"));
 
@@ -49,8 +57,8 @@ it.concurrent("tells the user once what the agent asks, and goes on when they ap
   expect(gateway.notices.map((notice) => notice.kind)).toEqual(["waiting", "finished"]);
 });
 
-it.concurrent("finds the result of a task that finished while the gateway was down", async () => {
-  await using host = await T3Host.start();
+it.concurrent("finds the result of a task that finished while the gateway was down", async (context) => {
+  const host = await startHost(context);
   const store = await signedInStore(host);
   const before = await GatewayRun.open(host, store);
   await before.tracker.start(replayed("Plan a trip", "question"));
@@ -69,8 +77,8 @@ it.concurrent("finds the result of a task that finished while the gateway was do
   });
 });
 
-it.concurrent("keeps a question answerable when the host crashes while it is open", async () => {
-  await using host = await T3Host.start();
+it.concurrent("keeps a question answerable when the host crashes while it is open", async (context) => {
+  const host = await startHost(context);
   await using gateway = await GatewayRun.open(host, await signedInStore(host));
   await gateway.tracker.start(replayed("Pick a color", "question"));
   const asked = await gateway.noticed("waiting");
@@ -86,8 +94,8 @@ it.concurrent("keeps a question answerable when the host crashes while it is ope
   expect(await gateway.threadCount("Pick a color")).toBe(1);
 });
 
-it.concurrent("starts a task once when the reply to its launch is lost", async () => {
-  await using host = await T3Host.start();
+it.concurrent("starts a task once when the reply to its launch is lost", async (context) => {
+  const host = await startHost(context);
   const store = await signedInStore(host);
   const launched = Promise.withResolvers<void>();
   const before = await GatewayRun.open(host, store, {
