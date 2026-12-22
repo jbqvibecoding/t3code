@@ -154,7 +154,13 @@ export async function completeSignIn(input: {
     ...(iss === null ? {} : { iss }),
   });
   if (draft.tokens === undefined) throw new SignInFailedError("The Host returned no access token.");
-  const { access_token: accessToken, expires_in: lifetime } = draft.tokens;
+  const { access_token: accessToken, expires_in: lifetime, scope } = draft.tokens;
+  // The Host's page offers "Read only" first, and a sign-in cannot be raised later.
+  if (scope !== undefined && !scope.split(" ").includes("orchestration:operate")) {
+    throw new SignInFailedError(
+      "It was approved as Read only, which cannot start tasks. Sign in again and pick Supervised.",
+    );
+  }
   await input.credentials.saveCredentials(input.host, {
     signIn: {
       id: NodeCrypto.randomUUID(),

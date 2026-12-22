@@ -374,6 +374,7 @@ export class TaskTracker {
           onLost: (error) => this.#failed(error),
         });
         this.#following = true;
+        this.#setContact("connected");
       }
       for (const task of await tasks.listTasks(connection.host)) {
         if (isFinished(task) && task.noticed.includes(finishedKey(task))) continue;
@@ -387,7 +388,6 @@ export class TaskTracker {
           this.#options.onError?.(error);
         }
       }
-      this.#setContact("connected");
       const { host } = connection;
       const undelivered = (await tasks.listTasks(host)).some((task) => task.status === "launching");
       if (undelivered) this.#retrySoon();

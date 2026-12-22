@@ -85,6 +85,7 @@ async function signIn(host: string, credentials: FileStore): Promise<void> {
       clientName: "Host gateway",
     });
     print(`Sign in to the host. Open this page in a browser on this computer:\n\n  ${page}\n`);
+    print('Under "What it may do", pick Supervised, or higher for a --mode above it.\n');
     const callbackUrl = new URL(await callback.promise, origin);
     await completeSignIn({ host, credentials, callbackUrl });
   } finally {
@@ -156,8 +157,9 @@ async function answer(task: Task, requestId: string, questions: ReadonlyArray<Qu
 }
 
 const shown = new Set<string>();
-/** Two questions at once would read the same keyboard. */
-let asking: Promise<void> = Promise.resolve();
+const introduced = Promise.withResolvers<void>();
+/** Two questions at once would read the same keyboard, and other output would split a prompt. */
+let asking: Promise<void> = introduced.promise;
 function show(task: Task, waitingOn: WaitingOn): void {
   if (shown.has(waitingOn.key)) return;
   shown.add(waitingOn.key);
@@ -243,6 +245,7 @@ if (command === "run" && message !== undefined) {
   // An earlier run already told these, so no notice comes for them.
   for (const task of following) for (const waitingOn of task.waitingOn) show(task, waitingOn);
 }
+introduced.resolve();
 const results = await Promise.all(following.map((task) => finishOf(task.id).promise));
 await tracker.close();
 process.exit(results.every((task) => task.status === "completed") ? 0 : 1);
