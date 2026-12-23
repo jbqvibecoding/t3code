@@ -91,6 +91,12 @@ import {
   EnvironmentSpeechStatus,
   EnvironmentSpeechTranscriptionResult,
 } from "./speech.ts";
+import {
+  AgentLinkCodeInput,
+  AgentLinkError,
+  AgentLinkParties,
+  AgentLinkState,
+} from "./agentLink.ts";
 import { PeerLinkClientPairingCredential, PeerLinkClientPairingRequest } from "./peerLink.ts";
 import { SecretReference } from "./secretReference.ts";
 import {
@@ -1240,6 +1246,39 @@ class EnvironmentPeerLinkHttpApi extends HttpApiGroup.make("peerLink").add(
   }),
 ) {}
 
+/** Connects this computer to the agent that this build belongs to, which then hands it work. */
+class EnvironmentAgentLinkHttpApi extends HttpApiGroup.make("agentLink")
+  .add(
+    HttpApiEndpoint.get("state", "/api/agent-link", {
+      headers: OptionalBearerHeaders,
+      success: AgentLinkState,
+      error: EnvironmentScopeRequiredError,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("lookup", "/api/agent-link/lookup", {
+      headers: OptionalBearerHeaders,
+      payload: AgentLinkCodeInput,
+      success: AgentLinkParties,
+      error: [EnvironmentScopeRequiredError, AgentLinkError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("connect", "/api/agent-link/connect", {
+      headers: OptionalBearerHeaders,
+      payload: AgentLinkCodeInput,
+      success: AgentLinkState,
+      error: [EnvironmentScopeRequiredError, AgentLinkError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("disconnect", "/api/agent-link/disconnect", {
+      headers: OptionalBearerHeaders,
+      success: AgentLinkState,
+      error: [EnvironmentScopeRequiredError, AgentLinkError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  ) {}
+
 // Path tokens and optional body signatures authenticate webhooks; read raw bytes to verify signatures.
 const WebhookParams = Schema.Struct({
   hookId: TrimmedNonEmptyString,
@@ -1271,4 +1310,5 @@ export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentVoiceHttpApi)
   .add(EnvironmentConnectHttpApi)
   .add(EnvironmentWebhooksHttpApi)
-  .add(EnvironmentPeerLinkHttpApi) {}
+  .add(EnvironmentPeerLinkHttpApi)
+  .add(EnvironmentAgentLinkHttpApi) {}

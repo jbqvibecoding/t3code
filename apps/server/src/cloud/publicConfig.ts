@@ -19,6 +19,7 @@ declare const __T3CODE_BUILD_CLERK_CLI_OAUTH_CLIENT_ID__: string | undefined;
 declare const __T3CODE_BUILD_RELAY_CLIENT_OTLP_TRACES_URL__: string | undefined;
 declare const __T3CODE_BUILD_RELAY_CLIENT_OTLP_TRACES_DATASET__: string | undefined;
 declare const __T3CODE_BUILD_RELAY_CLIENT_OTLP_TRACES_TOKEN__: string | undefined;
+declare const __T3CODE_BUILD_AGENT_LINK_URL__: string | undefined;
 
 const CLOUD_CLI_OAUTH_LOOPBACK_PORT = 34338;
 const CLOUD_CLI_OAUTH_SCOPES = CONNECT_OAUTH_SCOPES;
@@ -128,6 +129,19 @@ export const agentApprovalAppUrlConfig = makePublicValueConfig(
     : DEFAULT_HOSTED_APP_URL,
 ).pipe(Config.mapEffect(validateHostedAppUrl));
 
+/**
+ * The service of the agent that this build belongs to, and hands work to this computer. T3 Code
+ * itself belongs to none.
+ */
+export const agentLinkUrlConfig = makePublicValueConfig(
+  "T3CODE_AGENT_LINK_URL",
+  readBuildTimeValue(
+    typeof __T3CODE_BUILD_AGENT_LINK_URL__ === "undefined"
+      ? undefined
+      : __T3CODE_BUILD_AGENT_LINK_URL__,
+  ),
+).pipe(Config.mapEffect(validateHostedAppUrl), Config.option);
+
 function validateHostedAppUrl(value: string) {
   try {
     const url = new URL(value);
@@ -148,7 +162,7 @@ function validateHostedAppUrl(value: string) {
       new Config.ConfigError(
         new Schema.SchemaError(
           new SchemaIssue.InvalidValue({
-            message: "Hosted app URL must be an absolute HTTPS origin (or HTTP loopback origin).",
+            message: "The URL must be an absolute HTTPS origin (or HTTP loopback origin).",
           }),
         ),
       ),

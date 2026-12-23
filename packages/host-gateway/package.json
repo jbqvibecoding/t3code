@@ -5,6 +5,9 @@
     "t3-host-gateway": "./src/bin.ts"
   },
   "type": "module",
+  "exports": {
+    "./agentLinkStreams": "./src/agentLinkStreams.ts"
+  },
   "scripts": {
     "build": "vp pack",
     "test": "vp test run --config ../../vite.config.ts --dir ."
@@ -13,12 +16,14 @@
     "@hono/node-server": "2.1.6",
     "@modelcontextprotocol/client": "2.6.0",
     "hono": "4.13.17",
+    "ws": "catalog:",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
     "@t3tools/contracts": "workspace:*",
     "@types/node": "catalog:",
+    "@types/ws": "catalog:",
     "effect": "catalog:",
     "standardwebhooks": "1.0.0",
     "vite-plus": "catalog:"

@@ -143,7 +143,7 @@ export class ServiceRun implements AsyncDisposable {
       url: host.mcpUrl,
       accountName: `${userId}'s account`,
     });
-    await visit(computer.connectUrl, (page) => host.approveSignIn(page));
+    await visit(computer.connectUrl ?? "", (page) => host.approveSignIn(page));
     return computer;
   }
 

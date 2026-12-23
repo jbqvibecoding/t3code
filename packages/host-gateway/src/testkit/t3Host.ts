@@ -39,6 +39,8 @@ export const freePort = async (): Promise<number> => {
  */
 export class T3Host implements AsyncDisposable {
   readonly origin: string;
+  /** The service of the agent that this host's program belongs to, from the next `boot` on. */
+  agentService: string | undefined;
   readonly #folder: string;
   readonly #port: number;
   #server: NodeChildProcess.ChildProcess | undefined;
@@ -141,6 +143,11 @@ export class T3Host implements AsyncDisposable {
     return redirectTo;
   }
 
+  /** Connects this computer to an agent as its user does in the program. */
+  async linkAgent(code: string): Promise<void> {
+    await this.#post("/api/agent-link/connect", { code });
+  }
+
   async #post<Body>(path: string, body: object): Promise<Body> {
     const authorization = `Bearer ${await this.userToken()}`;
     const response = await fetch(`${this.origin}${path}`, {
@@ -170,6 +177,7 @@ export class T3Host implements AsyncDisposable {
       USERPROFILE: home,
       TMPDIR: this.#folder,
       T3CODE_TELEMETRY_ENABLED: "false",
+      ...(this.agentService === undefined ? {} : { T3CODE_AGENT_LINK_URL: this.agentService }),
     };
   }
 }

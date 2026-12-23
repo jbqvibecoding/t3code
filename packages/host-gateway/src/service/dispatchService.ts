@@ -5,8 +5,10 @@ import type * as NodeNet from "node:net";
 import { createAdaptorServer } from "@hono/node-server";
 import type { Hono } from "hono";
 
+import { ComputerLinks } from "./computerLinks.ts";
 import { Computers, type ComputersOptions } from "./computers.ts";
 import { httpApi } from "./httpApi.ts";
+import { acceptLink } from "./linkApi.ts";
 import { NoticeDelivery } from "./noticeDelivery.ts";
 import { ServiceDatabase } from "./serviceDatabase.ts";
 
@@ -55,15 +57,18 @@ export async function startDispatchService(
   const url = `http://127.0.0.1:${(server.address() as NodeNet.AddressInfo).port}`;
   const publicUrl = settings.publicUrl ?? url;
   const notices = new NoticeDelivery({ database, callbackUrl, callbackSecret, onError });
+  const links = new ComputerLinks();
   const computers = new Computers({
     database,
     notices,
+    links,
     publicUrl,
     agentName,
     computerDomains,
     onError,
   });
   api = httpApi({ computers, apiKey, agentName, publicUrl, onError });
+  server.on("upgrade", (...upgrade) => acceptLink(computers, links, upgrade));
   notices.open();
   computers.open();
   return {
@@ -73,6 +78,7 @@ export async function startDispatchService(
       server.close();
       // First, so that calls still waiting for a computer end and get an answer.
       await computers.close();
+      links.close();
       await notices.close();
       server.closeAllConnections();
       await closed;

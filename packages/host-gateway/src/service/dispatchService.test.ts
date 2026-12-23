@@ -132,7 +132,7 @@ it.concurrent("keeps a user's computers and tasks from everyone else", async (co
 it.concurrent("works only under a Supervised sign-in, and goes on after its user made a new one", async (context) => {
   const { host, agent, service } = await start(context);
   await host.boot();
-  const { connectUrl } = await service.call<ComputerView>("ann", "POST", "/computers", {
+  const { connectUrl = "" } = await service.call<ComputerView>("ann", "POST", "/computers", {
     url: host.mcpUrl,
     accountName: "Ann",
   });
@@ -152,13 +152,14 @@ it.concurrent("works only under a Supervised sign-in, and goes on after its user
   expect(signIns).toHaveLength(1);
   await host.t3("auth", "session", "revoke", String(signIns[0]?.sessionId));
   const { computer } = await agent.noticed("computer.sign_in_required");
+  expect(computer.connectUrl).toBe(connectUrl);
   const answer = firstOptions(waitingOn);
   expect(await service.refusal("ann", "POST", "/tasks/plan/answers", answer)).toBe(
     "409 sign_in_required",
   );
 
   agent.notices.length = 0;
-  await visit(computer.connectUrl, (approval) => host.approveSignIn(approval));
+  await visit(connectUrl, (approval) => host.approveSignIn(approval));
   await agent.noticed("computer.connected");
   // T3 Code recognises a repeated launch only within one sign-in.
   await service.call("ann", "POST", "/tasks", replayed("plan", "question"));
@@ -188,7 +189,7 @@ it.concurrent("visits no address but the one of the computer", async (context) =
     }),
   ];
   for (const url of traps) {
-    const { connectUrl } = await service.call<ComputerView>("ann", "POST", "/computers", {
+    const { connectUrl = "" } = await service.call<ComputerView>("ann", "POST", "/computers", {
       url,
       accountName: "Ann",
     });

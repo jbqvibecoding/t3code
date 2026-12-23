@@ -7,6 +7,8 @@ import type { ServiceDatabase } from "./serviceDatabase.ts";
 
 export type ComputerNoticeType =
   | "computer.connected"
+  /** By its user, at the computer. It is gone, and so are its tasks. */
+  | "computer.disconnected"
   | "computer.offline"
   | "computer.online"
   | "computer.sign_in_ending"
@@ -71,7 +73,7 @@ export class NoticeDelivery {
     const added = this.#options.database.addNotice({
       id: `msg_${digest.digest("base64url")}`,
       userId: notice.userId,
-      computerId,
+      computerId: notice.type === "computer.disconnected" ? null : computerId,
       type: notice.type,
       body: notice,
     });

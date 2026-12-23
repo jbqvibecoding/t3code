@@ -8,6 +8,8 @@ import {
 import { beginSignIn, completeSignIn, type CredentialStore, endSignIn } from "../hostOAuth.ts";
 import type { Task, TaskStatus, WaitingOn } from "../taskStore.ts";
 import { type HostContact, type TaskNotice, TaskTracker } from "../taskTracker.ts";
+import type { ComputerLinks } from "./computerLinks.ts";
+import { newConnectCode, typedConnectCode } from "./connectCodes.ts";
 import type { ComputerNoticeType, NoticeDelivery } from "./noticeDelivery.ts";
 import type { ComputerRecord, ServiceDatabase, TaskRecord } from "./serviceDatabase.ts";
 
@@ -18,13 +20,23 @@ export interface ComputerView {
   readonly id: string;
   readonly name: string;
   readonly status: ComputerStatus;
-  /** The page to give the user, for the first sign-in and for each later one. */
-  readonly connectUrl: string;
+  /**
+   * The page to give the user, for the first sign-in and for each later one. Absent for a computer
+   * that connects by itself, which never needs another.
+   */
+  readonly connectUrl?: string;
   /** ISO time. Absent before the first sign-in. */
   readonly signInEndsAt?: string;
   readonly unfinishedTasks: number;
   /** Only known while the computer is online. */
   readonly agents?: ReadonlyArray<HostAgent>;
+}
+
+export interface ConnectLink {
+  /** The page to give the user. It connects one computer, once. */
+  readonly connectUrl: string;
+  /** ISO time. */
+  readonly expiresAt: string;
 }
 
 export interface TaskView {
@@ -65,6 +77,7 @@ export class ServiceError extends Error {
 export interface ComputersOptions {
   readonly database: ServiceDatabase;
   readonly notices: NoticeDelivery;
+  readonly links: ComputerLinks;
   /** Where users reach the service. */
   readonly publicUrl: string;
   /** What users call the agent. At most 40 characters, or T3 Code cuts the account name off. */
@@ -88,6 +101,12 @@ const CHECK_MS = 60 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
 const SIGN_IN_ENDING_MS = 3 * DAY_MS;
 const KEEP_MS = 30 * DAY_MS;
+
+/** The computer signs its calls in by itself, for as long as it holds its link. */
+const linkedCredentials = (id: string): CredentialStore => ({
+  loadCredentials: async () => ({ signIn: { id, accessToken: "linked" } }),
+  saveCredentials: async () => undefined,
+});
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -147,7 +166,49 @@ export class Computers {
 
   /** The computer behind a sign-in page, whose address holds its id as the secret. */
   record(id: string): ComputerRecord | undefined {
-    return this.#computers.get(id)?.record;
+    const record = this.#computers.get(id)?.record;
+    return record?.isLinked ? undefined : record;
+  }
+
+  /** Lets whoever opens it connect one computer to this user's account. */
+  connectLink(userId: string, accountName: string): ConnectLink {
+    const { database, publicUrl } = this.#options;
+    const code = newConnectCode();
+    const expiresAt = Date.now() + DAY_MS;
+    database.addInvitation(code, { userId, accountName, expiresAt });
+    return {
+      connectUrl: `${publicUrl}/link/${code}`,
+      expiresAt: new Date(expiresAt).toISOString(),
+    };
+  }
+
+  /** The name of the account a code is for, or undefined when it is wrong, used or too old. */
+  accountOf(code: string): string | undefined {
+    return this.#options.database.invitation(typedConnectCode(code))?.accountName;
+  }
+
+  /** Uses a code up for the computer that will come back with `secret`. False as `accountOf`. */
+  link(code: string, secret: string, name: string): boolean {
+    const record = this.#options.database.linkComputer(typedConnectCode(code), secret, name);
+    if (record !== undefined && !this.#computers.has(record.id)) this.#add(record);
+    return record !== undefined;
+  }
+
+  linkedWith(secret: string): ComputerRecord | undefined {
+    return this.#options.database.linkedComputer(secret);
+  }
+
+  /** A linked computer can be called from now on. */
+  linkOpened(id: string): void {
+    void this.#follow(this.#computer(id)).catch(this.#options.onError);
+  }
+
+  /** Its user disconnected it there. */
+  async unlink(id: string): Promise<void> {
+    const computer = this.#computer(id);
+    const view: ComputerView = { ...(await this.view(id)), status: "offline" };
+    this.#tellComputer(computer.record, "computer.disconnected", id, view);
+    await this.#forget(computer);
   }
 
   add(userId: string, pasted: string, accountName: string): Promise<ComputerView> {
@@ -170,18 +231,24 @@ export class Computers {
    * Returns whether T3 Code was told, without which the sign-in stays listed there until it ends.
    */
   async remove(userId: string, id: string): Promise<{ readonly signedOut: boolean }> {
-    const { record, offlineTimer, tracker, credentials } = this.#mine(userId, id);
-    this.#computers.delete(id);
-    clearTimeout(offlineTimer);
-    await tracker.close();
+    const computer = this.#mine(userId, id);
+    const { record, credentials } = computer;
     const signIn = (await credentials.loadCredentials())?.signIn;
-    this.#options.database.removeComputer(id);
-    if (signIn === undefined) return { signedOut: true };
+    await this.#forget(computer);
+    if (record.isLinked || signIn === undefined) return { signedOut: true };
     const signedOut = await endSignIn(record.host, signIn).then(
       () => true,
       () => false,
     );
     return { signedOut };
+  }
+
+  async #forget({ record, offlineTimer, tracker }: Computer): Promise<void> {
+    this.#computers.delete(record.id);
+    clearTimeout(offlineTimer);
+    await tracker.close();
+    this.#options.links.end(record.id);
+    this.#options.database.removeComputer(record.id);
   }
 
   /** Returns the T3 Code page where the user approves. */
@@ -272,23 +339,25 @@ export class Computers {
       id,
       name: record.name,
       status: await this.#status(computer),
-      connectUrl: this.#connectUrl(id),
+      ...(record.isLinked ? {} : { connectUrl: this.#connectUrl(id) }),
       ...(endsAt === undefined ? {} : { signInEndsAt: new Date(endsAt).toISOString() }),
       unfinishedTasks: this.#options.database.countUnfinished(id),
     };
   }
 
   #add(record: ComputerRecord): Computer {
-    const { database, agentName, onError } = this.#options;
+    const { database, links, agentName, onError } = this.#options;
     const store = database.storeOf(record);
+    const credentials = record.isLinked ? linkedCredentials(record.id) : store;
     const connection = new HostConnection({
       host: record.host,
-      credentials: store,
+      credentials,
       clientName: agentName,
+      ...(record.isLinked ? { fetch: links.fetch(record.id) } : {}),
     });
     const computer: Computer = {
       record,
-      credentials: store,
+      credentials,
       connection,
       tracker: new TaskTracker({
         connection,
@@ -406,12 +475,12 @@ export class Computers {
 
   async #taskView(computer: Computer, task: Task): Promise<TaskView> {
     const { id, title, status, link, waitingOn, reply, output, problem } = task;
-    const { id: computerId, name } = computer.record;
+    const { id: computerId, name, isLinked } = computer.record;
     return {
       id,
       title,
       status,
-      link,
+      link: isLinked ? undefined : link,
       waitingOn,
       reply,
       output,

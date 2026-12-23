@@ -8,7 +8,8 @@ import * as z from "zod";
 import { HostRefusedError, HostUnreachableError, SignInRequiredError } from "../hostConnection.ts";
 import { SignInFailedError } from "../hostOAuth.ts";
 import { TaskStateError } from "../taskTracker.ts";
-import { type Computers, ServiceError } from "./computers.ts";
+import { ServiceError } from "./computers.ts";
+import { linkApi, type LinkApiOptions } from "./linkApi.ts";
 import {
   connectedPage,
   connectPage,
@@ -18,11 +19,9 @@ import {
   troublePage,
 } from "./signInPages.ts";
 
-export interface HttpApiOptions {
-  readonly computers: Computers;
+export interface HttpApiOptions extends LinkApiOptions {
   /** What the agent proves itself with. It may act for every user. */
   readonly apiKey: string;
-  readonly agentName: string;
   /** Where users reach the service. */
   readonly publicUrl: string;
   readonly onError: (error: unknown) => void;
@@ -39,10 +38,10 @@ const SIGN_IN_SECONDS = 60 * 60;
 const Id = z.string().regex(/^[\w.-]{1,100}$/, "Use up to 100 letters, digits, `.`, `_` and `-`.");
 const Message = z.string().trim().min(1).max(MAX_MESSAGE_CHARS);
 
-const NewComputer = z.object({
-  url: z.string().max(2_000),
+const NewConnectLink = z.object({
   accountName: z.string().trim().min(1).max(MAX_ACCOUNT_NAME_CHARS),
 });
+const NewComputer = NewConnectLink.extend({ url: z.string().max(2_000) });
 const NewTask = z.object({
   id: Id.optional(),
   computerId: z.string().optional(),
@@ -79,11 +78,15 @@ function failure(error: unknown): readonly [ContentfulStatusCode, code: string, 
 
 const problem = (code: string, message: string) => ({ error: { code, message } });
 
-/** The agent's API under `/v1`, and the pages where users sign their computers in. */
+/**
+ * The agent's API under `/v1`, the one for users' computers under `/agent-link`, and the pages for
+ * the users themselves.
+ */
 export function httpApi(options: HttpApiOptions): Hono {
   const app = new Hono();
   app.get("/healthz", (context) => context.text("ok"));
   serveAgent(app, options);
+  app.route("/", linkApi(options));
   serveSignIns(app, options);
   app.notFound((context) =>
     context.json(problem("not_found", "There is nothing at this address."), 404),
@@ -111,6 +114,10 @@ function serveAgent(app: Hono, { computers, apiKey }: HttpApiOptions): void {
     }),
   );
 
+  api.post("/connect-links", async (context) => {
+    const { accountName } = await body(context, NewConnectLink);
+    return context.json(computers.connectLink(context.req.param("userId"), accountName));
+  });
   api.post("/computers", async (context) => {
     const { url, accountName } = await body(context, NewComputer);
     return context.json(await computers.add(context.req.param("userId"), url, accountName));

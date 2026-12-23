@@ -13,6 +13,8 @@ export interface ComputerRecord {
   readonly userId: string;
   /** The Host's MCP URL. */
   readonly host: string;
+  /** It connects to the service by itself, so nothing but its own link leads to `host`. */
+  readonly isLinked: boolean;
   /** Whose account it joins, in words its user knows. T3 Code shows it where they approve. */
   readonly accountName: string;
   readonly name: string;
@@ -23,6 +25,13 @@ export interface TaskRecord {
   readonly task: Task;
 }
 
+export interface Invitation {
+  readonly userId: string;
+  readonly accountName: string;
+  /** Epoch milliseconds. */
+  readonly expiresAt: number;
+}
+
 export interface StoredNotice {
   readonly seq: number;
   /** The same for the same news, so telling it again adds nothing. */
@@ -31,8 +40,7 @@ export interface StoredNotice {
   readonly body: object;
 }
 
-const SCHEMA_VERSION = 1;
-const SCHEMA = `
+const VERSION_1 = `
   CREATE TABLE key_check (sealed BLOB NOT NULL) STRICT;
   CREATE TABLE computers (
     id TEXT PRIMARY KEY,
@@ -65,8 +73,45 @@ const SCHEMA = `
   ) STRICT;
   CREATE INDEX notices_to_deliver ON notices (user_id, seq) WHERE body IS NOT NULL;
 `;
+const VERSION_2 = `
+  ALTER TABLE computers ADD COLUMN link_key BLOB;
+  CREATE UNIQUE INDEX linked_computers ON computers (link_key) WHERE link_key IS NOT NULL;
+  CREATE TABLE invitations (
+    code_key BLOB PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    account_name TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE TABLE new_notices (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT NOT NULL UNIQUE,
+    user_id TEXT NOT NULL,
+    -- Null when the computer is gone, which is news too.
+    computer_id TEXT REFERENCES computers (id) ON DELETE CASCADE,
+    type TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    body BLOB
+  ) STRICT;
+  INSERT INTO new_notices SELECT * FROM notices;
+  DROP TABLE notices;
+  ALTER TABLE new_notices RENAME TO notices;
+  CREATE INDEX notices_to_deliver ON notices (user_id, seq) WHERE body IS NOT NULL;
+`;
+/** Each takes a database from the version that is its index to the next one. */
+const UPGRADES = [VERSION_1, VERSION_2];
 
-const COMPUTER = "SELECT id, user_id AS userId, host, account_name AS accountName, name";
+const COMPUTER = `SELECT id, user_id AS userId, host, link_key IS NOT NULL AS isLinked,
+  account_name AS accountName, name FROM computers`;
+
+/** What a secret goes by here, so the database alone lets nobody in. */
+const keyOf = (secret: string) => NodeCrypto.createHash("sha256").update(secret).digest();
+
+type Row = Record<string, NodeSqlite.SQLOutputValue>;
+
+const computerOf = (row: Row | undefined): ComputerRecord => {
+  const record = row as unknown as Omit<ComputerRecord, "isLinked"> & { readonly isLinked: number };
+  return { ...record, isLinked: record.isLinked === 1 };
+};
 
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
@@ -134,20 +179,39 @@ export class ServiceDatabase {
     const { user_version: version } = this.#sql.prepare("PRAGMA user_version").get() as {
       user_version: number;
     };
-    if (version === 0) {
-      this.#sql.exec(`BEGIN; ${SCHEMA} PRAGMA user_version = ${SCHEMA_VERSION}`);
-      this.#sql.prepare("INSERT INTO key_check VALUES (?)").run(this.#vault.seal("key", "ok"));
-      this.#sql.exec("COMMIT");
-      return;
+    if (version > UPGRADES.length) {
+      throw new Error(
+        `The database has version ${version}; this service reads ${UPGRADES.length}.`,
+      );
     }
-    if (version !== SCHEMA_VERSION) {
-      throw new Error(`The database has version ${version}; this service reads ${SCHEMA_VERSION}.`);
+    if (version > 0) {
+      const check = this.#sql.prepare("SELECT sealed FROM key_check").get();
+      try {
+        this.#vault.open("key", check?.sealed as Uint8Array);
+      } catch (cause) {
+        throw new Error("The encryption key is not the one this database was made with.", {
+          cause,
+        });
+      }
     }
-    const check = this.#sql.prepare("SELECT sealed FROM key_check").get();
+    this.#inTransaction(() => {
+      this.#sql.exec(UPGRADES.slice(version).join(""));
+      if (version === 0) {
+        this.#sql.prepare("INSERT INTO key_check VALUES (?)").run(this.#vault.seal("key", "ok"));
+      }
+      this.#sql.exec(`PRAGMA user_version = ${UPGRADES.length}`);
+    });
+  }
+
+  #inTransaction<Result>(work: () => Result): Result {
+    this.#sql.exec("BEGIN IMMEDIATE");
     try {
-      this.#vault.open("key", check?.sealed as Uint8Array);
-    } catch (cause) {
-      throw new Error("The encryption key is not the one this database was made with.", { cause });
+      const result = work();
+      this.#sql.exec("COMMIT");
+      return result;
+    } catch (error) {
+      this.#sql.exec("ROLLBACK");
+      throw error;
     }
   }
 
@@ -156,7 +220,7 @@ export class ServiceDatabase {
   }
 
   /** Adding a computer the user already has returns that one. */
-  addComputer(computer: Omit<ComputerRecord, "id">): ComputerRecord {
+  addComputer(computer: Omit<ComputerRecord, "id" | "isLinked">): ComputerRecord {
     const { userId, host, accountName, name } = computer;
     this.#sql
       .prepare(
@@ -164,15 +228,65 @@ export class ServiceDatabase {
          ON CONFLICT (user_id, host) DO UPDATE SET account_name = excluded.account_name`,
       )
       .run(NodeCrypto.randomUUID(), userId, host, accountName, name);
-    return this.#sql
-      .prepare(`${COMPUTER} FROM computers WHERE user_id = ? AND host = ?`)
-      .get(userId, host) as unknown as ComputerRecord;
+    const row = this.#sql.prepare(`${COMPUTER} WHERE user_id = ? AND host = ?`).get(userId, host);
+    return computerOf(row);
   }
 
   computers(): ReadonlyArray<ComputerRecord> {
-    return this.#sql
-      .prepare(`${COMPUTER} FROM computers ORDER BY rowid`)
-      .all() as unknown as ReadonlyArray<ComputerRecord>;
+    return this.#sql.prepare(`${COMPUTER} ORDER BY rowid`).all().map(computerOf);
+  }
+
+  /** Lets whoever has `code` add one computer to a user's account, for a while. */
+  addInvitation(code: string, invitation: Invitation): void {
+    const { userId, accountName, expiresAt } = invitation;
+    this.#sql
+      .prepare("INSERT INTO invitations VALUES (?, ?, ?, ?)")
+      .run(keyOf(code), userId, accountName, expiresAt);
+  }
+
+  invitation(code: string): Invitation | undefined {
+    const row = this.#sql
+      .prepare(
+        `SELECT user_id AS userId, account_name AS accountName, expires_at AS expiresAt
+         FROM invitations WHERE code_key = ? AND expires_at > ?`,
+      )
+      .get(keyOf(code), Date.now());
+    return row as unknown as Invitation | undefined;
+  }
+
+  /**
+   * Adds the computer that will come with `secret`, and uses the code up. A computer that got no
+   * answer can ask again. Undefined when the code is wrong, used or too old.
+   */
+  linkComputer(code: string, secret: string, name: string): ComputerRecord | undefined {
+    return this.#inTransaction(() => {
+      const known = this.linkedComputer(secret);
+      if (known !== undefined) return known;
+      const invitation = this.invitation(code);
+      if (invitation === undefined) return undefined;
+      this.#sql.prepare("DELETE FROM invitations WHERE code_key = ?").run(keyOf(code));
+      const id = NodeCrypto.randomUUID();
+      this.#sql
+        .prepare(
+          `INSERT INTO computers (id, user_id, host, account_name, name, link_key)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        // No network ever resolves this name.
+        .run(
+          id,
+          invitation.userId,
+          `http://${id}.invalid/mcp`,
+          invitation.accountName,
+          name,
+          keyOf(secret),
+        );
+      return this.linkedComputer(secret);
+    });
+  }
+
+  linkedComputer(secret: string): ComputerRecord | undefined {
+    const row = this.#sql.prepare(`${COMPUTER} WHERE link_key = ?`).get(keyOf(secret));
+    return row === undefined ? undefined : computerOf(row);
   }
 
   renameComputer(id: string, name: string): void {
@@ -269,7 +383,8 @@ export class ServiceDatabase {
   addNotice(notice: {
     readonly id: string;
     readonly userId: string;
-    readonly computerId: string;
+    /** It is dropped along with this computer. */
+    readonly computerId: string | null;
     readonly type: string;
     readonly body: object;
   }): boolean {
@@ -329,9 +444,10 @@ export class ServiceDatabase {
   forgetBefore(time: number): void {
     this.#sql.prepare("DELETE FROM tasks WHERE settled_at < ?").run(time);
     this.#sql.prepare("DELETE FROM notices WHERE body IS NULL AND created_at < ?").run(time);
+    this.#sql.prepare("DELETE FROM invitations WHERE expires_at < ?").run(Date.now());
   }
 
-  #task(row: Record<string, NodeSqlite.SQLOutputValue>): Task {
+  #task(row: Row): Task {
     const place = `task ${String(row.user_id)} ${String(row.id)}`;
     return this.#vault.open(place, row.body as Uint8Array) as Task;
   }
