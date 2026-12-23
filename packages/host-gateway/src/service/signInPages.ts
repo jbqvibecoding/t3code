@@ -58,14 +58,17 @@ const render = (language: PageLanguage, { title, body, start, hint }: Page, acti
       </body>
     </html>`;
 
-/** Says what connecting means before T3 Code asks, because its page cannot know this agent. */
+/**
+ * Says what connecting means before T3 Code asks, because its page cannot know this agent. T3 Code
+ * is in English until its user changes that, so every language names its English labels.
+ */
 export function connectPage(
   language: PageLanguage,
   { agentName, accountName }: SignInParties,
   action: string,
 ) {
   const zh: Page = {
-    title: `把电脑连接到 ${agentName}`,
+    title: `把电脑连接到“${agentName}”`,
     body: html`
       <p>连接后，在聊天里就能给这台电脑上 T3 Code 里的 agent 派活。</p>
       <div class="account">
@@ -73,15 +76,15 @@ export function connectPage(
         <strong>${accountName}</strong>
         <span class="hint">不是你的账号就不要继续。</span>
       </div>
-      <p>${agentName} 连接后：</p>
+      <p>连接后，它：</p>
       <ul>
         <li>可以派任务、追加说明、停止任务。</li>
         <li>能看到你在 T3 Code 里的全部对话，不只是它派的。</li>
         <li>不能替你批准。agent 要执行命令或改文件时，只有你能在 T3 Code 里批准。</li>
       </ul>
       <p>
-        下一步会打开 T3 Code 的授权页。在“允许它做什么”下面选<strong>需审批</strong>（英文界面是
-        Supervised），再点批准。选别的都连不上。
+        下一步会打开 T3 Code 的授权页。在“What it may do”下面选
+        <strong>Supervised</strong>（中文界面是“需审批”），再点 Approve。选别的都连不上。
       </p>
     `,
     start: { label: "去 T3 Code 授权", isMain: true },
@@ -129,7 +132,7 @@ export function connectedPage(
   const zh: Page = {
     title: "已连接",
     body: html`
-      <p>电脑已连接到 ${agentName}（账号：${accountName}）。可以关掉这个页面，回到聊天。</p>
+      <p>电脑已连接到“${agentName}”（账号：${accountName}）。可以关掉这个页面，回到聊天。</p>
       ${until === undefined ? "" : html`<p>授权到 ${until}为止，快到期时会在聊天里提醒你。</p>`}
     `,
     start: { label: "重新授权", isMain: false },
@@ -158,7 +161,7 @@ const TROUBLES: Readonly<
   unreachable: {
     zh: [
       "连不上你的电脑",
-      "请确认电脑开着、没有睡眠，T3 Code 正在运行，并且在“设置 → 共享与访问”里打开了 T3 Connect，然后重试。",
+      "请确认电脑开着、没有睡眠，T3 Code 正在运行，并且在 Settings → Sharing & access（设置 → 共享与访问）里打开了 T3 Connect，然后重试。",
       "重试",
     ],
     en: [
@@ -169,8 +172,8 @@ const TROUBLES: Readonly<
   },
   wrong_access: {
     zh: [
-      "要选“需审批”",
-      "刚才选的是别的权限，所以那次授权已经作废。请再来一次，在“允许它做什么”下面选“需审批”（英文界面是 Supervised）。",
+      "要选 Supervised",
+      "刚才选的是别的权限，所以那次授权已经作废。请再来一次，在“What it may do”下面选 Supervised（中文界面是“需审批”）。",
       "重新授权",
     ],
     en: [
@@ -213,7 +216,7 @@ export function troublePage(language: PageLanguage, trouble: SignInTrouble, acti
 export function deadLinkPage(language: PageLanguage, agentName: string) {
   const [title, text] =
     language === "zh"
-      ? ["链接已失效", `请回到聊天，让 ${agentName} 重新发一个。`]
+      ? ["链接已失效", `请回到聊天，让“${agentName}”重新发一个。`]
       : ["This link no longer works", `Go back to the chat and ask ${agentName} for a new one.`];
   return render(language, { title, body: html`<p>${text}</p>` }, "");
 }

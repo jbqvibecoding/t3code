@@ -75,11 +75,15 @@ class DemoChat {
   }
 
   async run(): Promise<void> {
+    // Taken before anything is awaited: Node drops the lines that nobody reads yet.
+    const lines = this.#terminal[Symbol.asyncIterator]();
     this.#say("示范聊天：这里代替你的 agent，用同样的接口派活。/help 看全部命令。");
     const { computers } = await this.#call<{ computers: Array<ComputerView> }>("GET", "/computers");
     this.#computer = computers.at(-1);
     if (this.#computer === undefined) {
-      this.#say("把 T3 Code 里的 MCP URL 粘贴进来，先连接一台电脑。");
+      this.#say(
+        "先连接一台电脑：在它的 T3 Code 里打开 Settings → Sharing & access，复制 MCP URL，粘贴到这里。",
+      );
     } else if (this.#computer.status === "sign_in_required") {
       this.#say(
         `${this.#computer.name} 还没有授权。打开这个链接：\n  ${this.#computer.connectUrl}`,
@@ -93,7 +97,7 @@ class DemoChat {
       for (const waitingOn of task.waitingOn) this.#showWaiting(task, waitingOn);
     }
     this.#terminal.prompt();
-    for await (const line of this.#terminal) {
+    for await (const line of lines) {
       const text = line.trim();
       if (text === "/quit") return;
       if (text !== "") await this.#take(text).catch((error: Error) => this.#say(error.message));
@@ -234,7 +238,7 @@ class DemoChat {
     this.#say(
       signedOut
         ? `已断开 ${name}。`
-        : `已断开 ${name}，但没能通知到它。请在它的 T3 Code 里打开“设置 → 共享与访问”，撤销这个连接。`,
+        : `已断开 ${name}，但没能通知到它。请在它的 T3 Code 里打开 Settings → Sharing & access，撤销（Revoke）这个连接。`,
     );
   }
 
