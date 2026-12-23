@@ -6,6 +6,7 @@
   },
   "type": "module",
   "scripts": {
+    "build": "vp pack",
     "test": "vp test run --config ../../vite.config.ts --dir ."
   },
   "dependencies": {

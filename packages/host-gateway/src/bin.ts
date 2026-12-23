@@ -25,7 +25,7 @@ const logTo = (write: (line: string) => void) => (error: unknown) => {
 async function serve(): Promise<void> {
   const logError = logTo((line) => process.stderr.write(line));
   const service = await startDispatchService(serviceSettings(process.env), logError);
-  process.stdout.write(`The service listens at ${service.url}\n`);
+  process.stdout.write(`The service listens on port ${new URL(service.url).port}.\n`);
   await Promise.race([
     NodeEvents.EventEmitter.once(process, "SIGTERM"),
     NodeEvents.EventEmitter.once(process, "SIGINT"),
