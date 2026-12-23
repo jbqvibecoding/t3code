@@ -9,21 +9,20 @@ import { HostRefusedError, HostUnreachableError, SignInRequiredError } from "../
 import { SignInFailedError } from "../hostOAuth.ts";
 import { TaskStateError } from "../taskTracker.ts";
 import { ServiceError } from "./computers.ts";
-import { linkApi, type LinkApiOptions } from "./linkApi.ts";
+import { linkApi } from "./linkApi.ts";
+import { linkPages, type LinkPagesOptions } from "./linkPages.ts";
+import { languageOf, pageHeaders } from "./pageFrame.ts";
 import {
   connectedPage,
   connectPage,
   deadLinkPage,
-  type PageLanguage,
   type SignInTrouble,
   troublePage,
 } from "./signInPages.ts";
 
-export interface HttpApiOptions extends LinkApiOptions {
+export interface HttpApiOptions extends LinkPagesOptions {
   /** What the agent proves itself with. It may act for every user. */
   readonly apiKey: string;
-  /** Where users reach the service. */
-  readonly publicUrl: string;
   readonly onError: (error: unknown) => void;
 }
 
@@ -87,6 +86,7 @@ export function httpApi(options: HttpApiOptions): Hono {
   app.get("/healthz", (context) => context.text("ok"));
   serveAgent(app, options);
   app.route("/", linkApi(options));
+  app.route("/", linkPages(options));
   serveSignIns(app, options);
   app.notFound((context) =>
     context.json(problem("not_found", "There is nothing at this address."), 404),
@@ -158,19 +158,10 @@ function serveAgent(app: Hono, { computers, apiKey }: HttpApiOptions): void {
   });
 }
 
-const languageOf = (context: Context): PageLanguage =>
-  context.req.header("accept-language")?.toLowerCase().startsWith("zh") ? "zh" : "en";
-
 function serveSignIns(app: Hono, options: HttpApiOptions): void {
   const { computers, agentName, publicUrl, onError } = options;
   const pages = app.basePath("/connect/:computerId");
-  pages.use(async (context, next) => {
-    context.header("cache-control", "no-store");
-    context.header("referrer-policy", "no-referrer");
-    context.header(
-      "content-security-policy",
-      "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
-    );
+  pages.use(pageHeaders, async (context, next) => {
     if (computers.record(context.req.param("computerId")) === undefined) {
       return context.html(deadLinkPage(languageOf(context), agentName), 404);
     }

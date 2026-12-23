@@ -75,6 +75,7 @@ const VERSION_1 = `
 `;
 const VERSION_2 = `
   ALTER TABLE computers ADD COLUMN link_key BLOB;
+  ALTER TABLE computers ADD COLUMN seen_at INTEGER;
   CREATE UNIQUE INDEX linked_computers ON computers (link_key) WHERE link_key IS NOT NULL;
   CREATE TABLE invitations (
     code_key BLOB PRIMARY KEY,
@@ -268,8 +269,8 @@ export class ServiceDatabase {
       const id = NodeCrypto.randomUUID();
       this.#sql
         .prepare(
-          `INSERT INTO computers (id, user_id, host, account_name, name, link_key)
-           VALUES (?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO computers (id, user_id, host, account_name, name, link_key, seen_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
         )
         // No network ever resolves this name.
         .run(
@@ -279,6 +280,7 @@ export class ServiceDatabase {
           invitation.accountName,
           name,
           keyOf(secret),
+          Date.now(),
         );
       return this.linkedComputer(secret);
     });
@@ -291,6 +293,19 @@ export class ServiceDatabase {
 
   renameComputer(id: string, name: string): void {
     this.#sql.prepare("UPDATE computers SET name = ? WHERE id = ?").run(name, id);
+  }
+
+  /** Notes that a linked computer is there now. */
+  sawComputer(id: string): void {
+    this.#sql.prepare("UPDATE computers SET seen_at = ? WHERE id = ?").run(Date.now(), id);
+  }
+
+  /** The linked computers that nobody saw after `time`. */
+  computersGoneSince(time: number): ReadonlyArray<string> {
+    return this.#sql
+      .prepare("SELECT id FROM computers WHERE seen_at < ?")
+      .all(time)
+      .map(({ id }) => String(id));
   }
 
   /** Takes its sign-in, its tasks and their notices along. */

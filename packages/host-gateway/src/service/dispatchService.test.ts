@@ -2,44 +2,17 @@ import * as NodeEvents from "node:events";
 import * as NodeHttp from "node:http";
 import type * as NodeNet from "node:net";
 
-import { expect, it, type TestContext } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 
-import type { WaitingOn } from "../taskStore.ts";
 import { PairedUser } from "../testkit/pairedUser.ts";
-import { ServiceRun, TestAgent, visit } from "../testkit/serviceRun.ts";
-import { T3Host } from "../testkit/t3Host.ts";
+import { firstOptions, replayed, startService, visit } from "../testkit/serviceRun.ts";
 import type { ComputerView, TaskView } from "./computers.ts";
-
-/** `recording` names what the replay agent plays back. */
-const replayed = (id: string, recording: string) => ({
-  id,
-  message: `Please do ${id}.`,
-  model: { instanceId: "replay", model: recording },
-});
-
-/** Cleans up through the context, because a test that times out never leaves its `await using`. */
-async function start({ onTestFinished }: TestContext) {
-  const host = await T3Host.create();
-  onTestFinished(() => host[Symbol.asyncDispose]());
-  const agent = await TestAgent.start();
-  onTestFinished(() => agent[Symbol.asyncDispose]());
-  const service = await ServiceRun.create(host.file("service.db"), agent);
-  onTestFinished(() => service[Symbol.asyncDispose]());
-  await service.boot();
-  return { host, agent, service };
-}
-
-const firstOptions = (waitingOn: WaitingOn) => {
-  if (waitingOn.kind !== "answer") throw new Error("The agent asked for permission instead.");
-  const answers = waitingOn.questions.map(({ id, options }) => [id, options[0]?.label]);
-  return { key: waitingOn.key, answers: Object.fromEntries(answers) as Record<string, string> };
-};
 
 const threadOf = ({ link = "" }: TaskView) =>
   decodeURIComponent(new URL(link).pathname.split("/").at(-1) ?? "");
 
 it.concurrent("takes a task from the agent to its user's computer and brings back all that comes of it", async (context) => {
-  const { host, agent, service } = await start(context);
+  const { host, agent, service } = await startService(context);
   await host.boot();
   await service.connect(host, "ann");
   expect((await agent.noticed("computer.connected")).computer.status).toBe("online");
@@ -72,7 +45,7 @@ it.concurrent("takes a task from the agent to its user's computer and brings bac
 });
 
 it.concurrent("loses no result while the service is down or the agent is away, and keeps their order", async (context) => {
-  const { host, agent, service } = await start(context);
+  const { host, agent, service } = await startService(context);
   await host.boot();
   await service.connect(host, "ann");
   await service.call("ann", "POST", "/tasks", replayed("write", "approval"));
@@ -100,7 +73,7 @@ it.concurrent("loses no result while the service is down or the agent is away, a
 });
 
 it.concurrent("keeps a user's computers and tasks from everyone else", async (context) => {
-  const { host, agent, service } = await start(context);
+  const { host, agent, service } = await startService(context);
   await host.boot();
   const computer = await service.connect(host, "ann");
   await service.call("ann", "POST", "/tasks", replayed("plan", "question"));
@@ -130,7 +103,7 @@ it.concurrent("keeps a user's computers and tasks from everyone else", async (co
 });
 
 it.concurrent("works only under a Supervised sign-in, and goes on after its user made a new one", async (context) => {
-  const { host, agent, service } = await start(context);
+  const { host, agent, service } = await startService(context);
   await host.boot();
   const { connectUrl = "" } = await service.call<ComputerView>("ann", "POST", "/computers", {
     url: host.mcpUrl,
@@ -168,7 +141,7 @@ it.concurrent("works only under a Supervised sign-in, and goes on after its user
 });
 
 it.concurrent("visits no address but the one of the computer", async (context) => {
-  const { service } = await start(context);
+  const { service } = await startService(context);
   const listen = async (listener: NodeHttp.RequestListener) => {
     const server = NodeHttp.createServer(listener).listen(0, "127.0.0.1");
     context.onTestFinished(() => void server.close());

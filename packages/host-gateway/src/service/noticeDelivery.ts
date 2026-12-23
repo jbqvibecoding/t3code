@@ -7,7 +7,7 @@ import type { ServiceDatabase } from "./serviceDatabase.ts";
 
 export type ComputerNoticeType =
   | "computer.connected"
-  /** By its user, at the computer. It is gone, and so are its tasks. */
+  /** By its user, at the computer, or by not being seen for 30 days. Its tasks are gone too. */
   | "computer.disconnected"
   | "computer.offline"
   | "computer.online"

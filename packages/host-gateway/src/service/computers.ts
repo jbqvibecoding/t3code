@@ -182,12 +182,18 @@ export class Computers {
     };
   }
 
-  /** The name of the account a code is for, or undefined when it is wrong, used or too old. */
+  /** The code behind what someone typed, or undefined when it is wrong, used or too old. */
+  usableCode(typed: string): string | undefined {
+    const code = typedConnectCode(typed);
+    return this.#options.database.invitation(code) === undefined ? undefined : code;
+  }
+
+  /** The name of the account a code is for. Undefined as `usableCode`. */
   accountOf(code: string): string | undefined {
     return this.#options.database.invitation(typedConnectCode(code))?.accountName;
   }
 
-  /** Uses a code up for the computer that will come back with `secret`. False as `accountOf`. */
+  /** Uses a code up for the computer that will come back with `secret`. False as `usableCode`. */
   link(code: string, secret: string, name: string): boolean {
     const record = this.#options.database.linkComputer(typedConnectCode(code), secret, name);
     if (record !== undefined && !this.#computers.has(record.id)) this.#add(record);
@@ -203,7 +209,7 @@ export class Computers {
     void this.#follow(this.#computer(id)).catch(this.#options.onError);
   }
 
-  /** Its user disconnected it there. */
+  /** Its user disconnected it there, or it has been gone for too long. */
   async unlink(id: string): Promise<void> {
     const computer = this.#computer(id);
     const view: ComputerView = { ...(await this.view(id)), status: "offline" };
@@ -449,7 +455,12 @@ export class Computers {
   }
 
   async #check(): Promise<void> {
-    this.#options.database.forgetBefore(Date.now() - KEEP_MS);
+    const { database } = this.#options;
+    database.forgetBefore(Date.now() - KEEP_MS);
+    for (const { record, tracker } of this.#computers.values()) {
+      if (record.isLinked && tracker.contact === "connected") database.sawComputer(record.id);
+    }
+    for (const id of database.computersGoneSince(Date.now() - KEEP_MS)) await this.unlink(id);
     for (const { credentials, record } of this.#computers.values()) {
       const signIn = (await credentials.loadCredentials())?.signIn;
       const left = (signIn?.expiresAt ?? Number.POSITIVE_INFINITY) - Date.now();

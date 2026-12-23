@@ -1,62 +1,30 @@
 import { html } from "hono/html";
 
-export type PageLanguage = "zh" | "en";
+import {
+  accountBox,
+  type AccountParties,
+  framed,
+  type Page,
+  type PageLanguage,
+} from "./pageFrame.ts";
 
 /** Why a sign-in did not work, as far as its user can do something about it. */
 export type SignInTrouble = "unreachable" | "wrong_access" | "denied" | "unfinished";
 
-export interface SignInParties {
-  /** What users call the agent. */
-  readonly agentName: string;
-  /** Whose account the computer joins. */
-  readonly accountName: string;
+interface SignInPage extends Page {
+  /** The button that starts a sign-in. */
+  readonly start: { readonly label: string; readonly isMain: boolean };
 }
 
-interface Page {
-  readonly title: string;
-  readonly body: unknown;
-  /** The label of the button that starts a sign-in. */
-  readonly start?: { readonly label: string; readonly isMain: boolean };
-  readonly hint?: string;
-}
-
-const STYLE = `
-  :root { color-scheme: light dark; }
-  body { margin: 0 auto; max-width: 30rem; padding: 2.5rem 1.25rem; font: 1rem/1.6 system-ui, sans-serif; }
-  h1 { font-size: 1.5rem; line-height: 1.3; }
-  .account { margin: 1.5rem 0; padding: .75rem 1rem; border: 1px solid; border-radius: .5rem; }
-  .account strong { display: block; font-size: 1.125rem; overflow-wrap: anywhere; }
-  ul { padding-left: 1.25rem; }
-  li { margin: .5rem 0; }
-  button { width: 100%; min-height: 3rem; margin-top: 1rem; border: 1px solid; border-radius: .5rem; font: inherit; cursor: pointer; }
-  button.main { border: 0; background: CanvasText; color: Canvas; font-weight: 600; }
-  .hint { font-size: .875rem; opacity: .7; }
-`;
-
-const render = (language: PageLanguage, { title, body, start, hint }: Page, action: string) =>
-  html`<!doctype html>
-    <html lang="${language}">
-      <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>${title}</title>
-        <style>
-          ${STYLE}
-        </style>
-      </head>
-      <body>
-        <h1>${title}</h1>
-        ${body}
-        ${
-          start === undefined
-            ? ""
-            : html`<form method="post" action="${action}">
-                <button class="${start.isMain ? "main" : ""}">${start.label}</button>
-              </form>`
-        }
-        ${hint === undefined ? "" : html`<p class="hint">${hint}</p>`}
-      </body>
-    </html>`;
+const render = (language: PageLanguage, { title, body, start, hint }: SignInPage, action: string) =>
+  framed(language, {
+    title,
+    body: html`${body}
+      <form method="post" action="${action}">
+        <button class="${start.isMain ? "main" : ""}">${start.label}</button>
+      </form>`,
+    ...(hint === undefined ? {} : { hint }),
+  });
 
 /**
  * Says what connecting means before T3 Code asks, because its page cannot know this agent. T3 Code
@@ -64,18 +32,14 @@ const render = (language: PageLanguage, { title, body, start, hint }: Page, acti
  */
 export function connectPage(
   language: PageLanguage,
-  { agentName, accountName }: SignInParties,
+  { agentName, accountName }: AccountParties,
   action: string,
 ) {
-  const zh: Page = {
+  const zh: SignInPage = {
     title: `把电脑连接到“${agentName}”`,
     body: html`
       <p>连接后，在聊天里就能给这台电脑上 T3 Code 里的 agent 派活。</p>
-      <div class="account">
-        连接到这个账号
-        <strong>${accountName}</strong>
-        <span class="hint">不是你的账号就不要继续。</span>
-      </div>
+      ${accountBox("zh", accountName)}
       <p>连接后，它：</p>
       <ul>
         <li>可以派任务、追加说明、停止任务。</li>
@@ -90,15 +54,11 @@ export function connectPage(
     start: { label: "去 T3 Code 授权", isMain: true },
     hint: "如果这个页面是在聊天软件里打开的，请先改用系统浏览器打开。",
   };
-  const en: Page = {
+  const en: SignInPage = {
     title: `Connect your computer to ${agentName}`,
     body: html`
       <p>Then you can hand work to the agents in T3 Code on this computer from your chat.</p>
-      <div class="account">
-        Connects to this account
-        <strong>${accountName}</strong>
-        <span class="hint">Stop here if it is not yours.</span>
-      </div>
+      ${accountBox("en", accountName)}
       <p>Once connected, ${agentName}:</p>
       <ul>
         <li>can start tasks, add to them and stop them.</li>
@@ -121,7 +81,7 @@ export function connectPage(
 
 export function connectedPage(
   language: PageLanguage,
-  { agentName, accountName }: SignInParties,
+  { agentName, accountName }: AccountParties,
   signInEndsAt: string | undefined,
   action: string,
 ) {
@@ -129,7 +89,7 @@ export function connectedPage(
     signInEndsAt === undefined
       ? undefined
       : new Intl.DateTimeFormat(language, { dateStyle: "long" }).format(new Date(signInEndsAt));
-  const zh: Page = {
+  const zh: SignInPage = {
     title: "已连接",
     body: html`
       <p>电脑已连接到“${agentName}”（账号：${accountName}）。可以关掉这个页面，回到聊天。</p>
@@ -137,7 +97,7 @@ export function connectedPage(
     `,
     start: { label: "重新授权", isMain: false },
   };
-  const en: Page = {
+  const en: SignInPage = {
     title: "Connected",
     body: html`
       <p>
@@ -218,5 +178,5 @@ export function deadLinkPage(language: PageLanguage, agentName: string) {
     language === "zh"
       ? ["链接已失效", `请回到聊天，让“${agentName}”重新发一个。`]
       : ["This link no longer works", `Go back to the chat and ask ${agentName} for a new one.`];
-  return render(language, { title, body: html`<p>${text}</p>` }, "");
+  return framed(language, { title, body: html`<p>${text}</p>` });
 }

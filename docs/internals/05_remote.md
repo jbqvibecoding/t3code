@@ -45,6 +45,23 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   [`PeerThreadRelay`](../../apps/server/src/peer/PeerThreadRelay.ts) proxies the same stream format
   read-only so there is no second transcript schema to maintain.
 
+## Agent link
+
+A build that belongs to somebody's own agent (`T3CODE_AGENT_LINK_URL` names its service) takes work
+from it. [`agentLink`](../../apps/server/src/agentLink/AgentLink.ts) keeps one WebSocket open to
+[the service](../../packages/host-gateway/README.md), which sends its HTTP requests back over that,
+so the computer needs neither an address nor an open port. To this server the agent is a peer link in
+supervised mode, listed and revoked in Sharing & access.
+
+- **The service is not trusted with the computer.** Its requests end at
+  [`AgentLinkGate`](../../apps/server/src/agentLink/AgentLinkGate.ts), never at this server's router,
+  and the gate keeps the `/mcp` token to itself. It names each tool and argument that it lets
+  through, so what T3 Code adds later stays closed until somebody opens it there.
+- **Reads are fenced as well.** `linkOrigin` only stops changes. The gate also hides the user's own
+  threads, and [`AgentLinkTools`](../../apps/server/src/agentLink/AgentLinkTools.ts) takes most of
+  T3 Code's own tools away from the threads that the agent starts: Claude may call those without
+  asking anyone, so a task could otherwise read everything back by just asking for it.
+
 ## Hosted web is a client
 
 The hosted web app stores its connection catalog in the browser and connects directly to each

@@ -143,9 +143,13 @@ export class T3Host implements AsyncDisposable {
     return redirectTo;
   }
 
-  /** Connects this computer to an agent as its user does in the program. */
+  /** Connects this computer to its agent as its user does in the program. */
   async linkAgent(code: string): Promise<void> {
     await this.#post("/api/agent-link/connect", { code });
+  }
+
+  async unlinkAgent(): Promise<void> {
+    await this.#post("/api/agent-link/disconnect", {});
   }
 
   async #post<Body>(path: string, body: object): Promise<Body> {

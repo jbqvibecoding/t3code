@@ -34,6 +34,14 @@ export class PairedUser {
     return new PairedUser(host.origin, await host.userToken());
   }
 
+  /** The threads under a title, which is what a task has in common with its thread. */
+  async threads(title: string): Promise<ReadonlyArray<string>> {
+    const { threads } = await this.#http<{
+      threads: ReadonlyArray<{ id: string; title: string }>;
+    }>("/api/orchestration/shell", "GET");
+    return threads.filter((thread) => thread.title === title).map(({ id }) => id);
+  }
+
   /** Settles what the thread waits on, as the card in the app does. */
   async respond(threadId: string, reply: Reply): Promise<void> {
     const command: OrchestrationV2Command = {

@@ -6,10 +6,12 @@ import * as NodeStreamConsumers from "node:stream/consumers";
 import * as NodeURL from "node:url";
 
 import { Webhook } from "standardwebhooks";
+import type { TestContext } from "vite-plus/test";
 
-import type { ComputerView } from "../service/computers.ts";
+import type { ComputerView, ConnectLink } from "../service/computers.ts";
 import type { Notice } from "../service/noticeDelivery.ts";
-import { freePort, type T3Host } from "./t3Host.ts";
+import type { WaitingOn } from "../taskStore.ts";
+import { freePort, T3Host } from "./t3Host.ts";
 
 const BIN = NodeURL.fileURLToPath(new URL("../bin.ts", import.meta.url));
 const API_KEY = "test-key-".padEnd(40, "0");
@@ -18,7 +20,7 @@ const CALLBACK_SECRET = `whsec_${Buffer.alloc(32, 1).toString("base64")}`;
 type NoticeOf<Type extends Notice["type"]> = Notice & { readonly type: Type };
 
 /** The agent that the service works for. It checks callbacks with the library the README names. */
-export class TestAgent implements AsyncDisposable {
+class TestAgent implements AsyncDisposable {
   /** Turns callbacks away, as while it is being updated. */
   isAway = false;
   readonly notices: Array<Notice> = [];
@@ -75,7 +77,7 @@ export class TestAgent implements AsyncDisposable {
 }
 
 /** The service as a process of its own, reached only over HTTP. */
-export class ServiceRun implements AsyncDisposable {
+class ServiceRun implements AsyncDisposable {
   readonly url: string;
   readonly #environment: NodeJS.ProcessEnv;
   #process: NodeChildProcess.ChildProcess | undefined;
@@ -137,6 +139,14 @@ export class ServiceRun implements AsyncDisposable {
     return `${response.status} ${error?.code}`;
   }
 
+  /** What a user types or opens on a computer to connect it to their account. */
+  async connectCode(userId: string): Promise<string> {
+    const { connectUrl } = await this.call<ConnectLink>(userId, "POST", "/connect-links", {
+      accountName: `${userId}'s account`,
+    });
+    return connectUrl.slice(`${this.url}/link/`.length);
+  }
+
   /** Adds a host for a user, who approves it. */
   async connect(host: T3Host, userId: string): Promise<ComputerView> {
     const computer = await this.call<ComputerView>(userId, "POST", "/computers", {
@@ -167,6 +177,34 @@ export class ServiceRun implements AsyncDisposable {
     await this.#end("SIGTERM");
   }
 }
+
+/**
+ * The service and its agent, and a host that is not booted yet. Cleans up through the context,
+ * because a test that times out never leaves its `await using`.
+ */
+export async function startService({ onTestFinished }: TestContext) {
+  const host = await T3Host.create();
+  onTestFinished(() => host[Symbol.asyncDispose]());
+  const agent = await TestAgent.start();
+  onTestFinished(() => agent[Symbol.asyncDispose]());
+  const service = await ServiceRun.create(host.file("service.db"), agent);
+  onTestFinished(() => service[Symbol.asyncDispose]());
+  await service.boot();
+  return { host, agent, service };
+}
+
+/** A task for the replay agent. `recording` names what it plays back. */
+export const replayed = (id: string, recording: string) => ({
+  id,
+  message: `Please do ${id}.`,
+  model: { instanceId: "replay", model: recording },
+});
+
+export const firstOptions = (waitingOn: WaitingOn) => {
+  if (waitingOn.kind !== "answer") throw new Error("The agent asked for permission instead.");
+  const answers = waitingOn.questions.map(({ id, options }) => [id, options[0]?.label]);
+  return { key: waitingOn.key, answers: Object.fromEntries(answers) as Record<string, string> };
+};
 
 /**
  * Goes through a connect link as its user's browser does. `approve` acts on T3 Code's page and
