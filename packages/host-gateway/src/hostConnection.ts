@@ -10,11 +10,9 @@ import {
 } from "@modelcontextprotocol/client";
 import { EventsClientExtension } from "@modelcontextprotocol/client/ext/events";
 
+import { hostFetch } from "./hostFetch.ts";
 import { type CredentialStore, savedToken } from "./hostOAuth.ts";
 import { ToolResult, UnexpectedResultError } from "./toolResult.ts";
-
-/** What a thread's agent may do without asking. A thread cannot go beyond what the sign-in allows. */
-export type RuntimeMode = "approval-required" | "auto-accept-edits" | "auto" | "full-access";
 
 export interface ModelChoice {
   /** A provider set up on the Host, such as `claudeAgent`. */
@@ -37,7 +35,6 @@ export type JsonSchema = Readonly<Record<string, unknown>>;
 export interface LaunchRequest {
   readonly title: string;
   readonly message: string;
-  readonly runtimeMode: RuntimeMode;
   /** Without one the thread gets a new empty folder. */
   readonly projectId: string | undefined;
   readonly model: ModelChoice | undefined;
@@ -114,8 +111,8 @@ export interface HostEvents {
   readonly onThread: (threadId: string) => void;
   /** Events may have been missed. */
   readonly onGap: () => void;
-  /** No more events come until the connection is opened again. */
-  readonly onLost: (error: Error) => void;
+  /** No more events come until the connection is opened again, which also tells why they ended. */
+  readonly onLost: () => void;
 }
 
 export interface HostConnectionOptions {
@@ -123,18 +120,12 @@ export interface HostConnectionOptions {
   readonly host: string;
   readonly credentials: CredentialStore;
   readonly clientName: string;
-  /**
-   * A public URL, one per Host, that reaches `handleWebhook`. For a gateway that cannot hold a
-   * stream open to every Host; without it events arrive over streams.
-   */
-  readonly webhookUrl?: string;
-  /** Errors the connection recovers from by itself. */
-  readonly onRecoverable?: (error: Error) => void;
-  /** Give one that refuses private addresses when the Host's URL comes from a user. */
   readonly fetch?: FetchLike;
 }
 
 const EVENTS = ["thread.run_settled", "thread.needs_input", "thread.input_resolved"];
+/** A computer that just went to sleep answers nothing. */
+const CALL_TIMEOUT_MS = 20_000;
 const TEXT_PAGE_CHARS = 20_000;
 const MAX_TEXT_PAGES = 20;
 const MAX_ACTIVITY_PAGES = 5;
@@ -200,7 +191,8 @@ const excerpt = (item: ToolResult): ThreadItem => {
 export class HostConnection {
   readonly #options: HostConnectionOptions;
   #client: Client | undefined;
-  #receive: ((request: Request) => Promise<Response>) | undefined;
+  #transport: StreamableHTTPClientTransport | undefined;
+  #events: HostEvents | undefined;
 
   constructor(options: HostConnectionOptions) {
     this.#options = options;
@@ -212,43 +204,40 @@ export class HostConnection {
 
   /** Changes with every sign-in; undefined before the first. */
   async signInId(): Promise<string | undefined> {
-    return (await this.#options.credentials.loadCredentials(this.host))?.signIn?.id;
+    return (await this.#options.credentials.loadCredentials())?.signIn?.id;
   }
 
   /** Connects and follows the Host's events. Opening again drops the previous connection. */
   async open(events: HostEvents): Promise<void> {
     await this.close();
-    const { host, credentials, clientName, webhookUrl, onRecoverable, fetch } = this.#options;
-    const extension = new EventsClientExtension(
-      webhookUrl === undefined ? {} : { webhook: { url: webhookUrl } },
-    );
+    const { host, credentials, clientName, fetch } = this.#options;
+    const extension = new EventsClientExtension({});
     const client = new Client(
       { name: clientName, version: "0.1.0" },
       { versionNegotiation: { mode: "auto" }, extensions: [extension], logger: {} },
     );
-    client.onerror = (error) => onRecoverable?.(error);
+    const transport = new StreamableHTTPClientTransport(new URL(host), {
+      authProvider: savedToken(credentials),
+      fetch: hostFetch(host, fetch),
+    });
     this.#client = client;
-    // Before subscribing: the Host checks the URL with a challenge while it answers the subscribe.
-    this.#receive = webhookUrl === undefined ? undefined : extension.createWebhookHandler();
+    this.#transport = transport;
+    this.#events = events;
+    // The library reports a broken event stream only here, and goes on to retry it by itself.
+    client.onerror = (error) => void this.#failure(client, error);
     try {
-      await client.connect(
-        new StreamableHTTPClientTransport(new URL(host), {
-          authProvider: savedToken(host, credentials),
-          ...(fetch === undefined ? {} : { fetch }),
-        }),
-      );
+      await client.connect(transport, { timeout: CALL_TIMEOUT_MS });
       const subscriptions = await Promise.all(
         EVENTS.map((name) => extension.subscribe({ name, onGap: () => events.onGap() })),
       );
       for (const subscription of subscriptions) {
-        void (async () => {
+        const followed = (async () => {
           for await (const event of subscription) {
             if (typeof event.data.threadId === "string") events.onThread(event.data.threadId);
           }
-        })().catch((error: unknown) => {
-          // Closing from this side ends the loop too, and is not a loss.
-          if (this.#client === client) events.onLost(hostError(error));
-        });
+        })();
+        const ended = () => this.#lost(client);
+        void followed.then(ended, ended);
       }
     } catch (error) {
       await this.close();
@@ -259,13 +248,26 @@ export class HostConnection {
   async close(): Promise<void> {
     const client = this.#client;
     this.#client = undefined;
-    this.#receive = undefined;
     await client?.close();
+    // Until the Host has answered once, the client does not close it.
+    await this.#transport?.close();
   }
 
-  /** Serves `webhookUrl`. Answers 503 while disconnected, which makes the Host try again. */
-  async handleWebhook(request: Request): Promise<Response> {
-    return this.#receive?.(request) ?? new Response(null, { status: 503 });
+  /** Whoever made the call that failed, the connection is lost for all. */
+  #failure(client: Client, error: unknown): Error {
+    const failure = hostError(error);
+    if (failure instanceof HostUnreachableError) this.#lost(client);
+    return failure;
+  }
+
+  #lost(client: Client): void {
+    // Closing from this side also ends what follows the events, and is not a loss.
+    if (this.#client === client) this.#events?.onLost();
+  }
+
+  /** What its user called this machine in T3 Code. */
+  async hostName(): Promise<string> {
+    return (await this.#call("t3_environment_read", {})).string("label");
   }
 
   async agents(): Promise<ReadonlyArray<HostAgent>> {
@@ -281,6 +283,8 @@ export class HostConnection {
   async launch({ projectId, model, ...request }: LaunchRequest): Promise<FollowedRun> {
     const result = await this.#call("t3_thread_launch", {
       ...request,
+      // The agent asks its user before it runs a command or changes a file.
+      runtimeMode: "approval-required",
       ...(projectId === undefined ? { scratch: true } : { projectId }),
       modelSelection: model,
     });
@@ -479,11 +483,14 @@ export class HostConnection {
     const client = this.#client;
     if (client === undefined) throw new HostUnreachableError("The gateway is not connected.");
     try {
-      const result = await client.callTool({ name, arguments: { ...args } });
+      const result = await client.callTool(
+        { name, arguments: { ...args } },
+        { timeout: CALL_TIMEOUT_MS },
+      );
       if (result.isError === true) throw refusal(name, result.content);
       return new ToolResult(name, result.structuredContent);
     } catch (error) {
-      throw hostError(error);
+      throw this.#failure(client, error);
     }
   }
 }

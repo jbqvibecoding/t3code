@@ -9,7 +9,6 @@ import {
   type JsonSchema,
   type ModelChoice,
   type RunOutcome,
-  type RuntimeMode,
   SignInRequiredError,
 } from "./hostConnection.ts";
 import type { Task, TaskStatus, TaskStore, WaitingOn } from "./taskStore.ts";
@@ -22,13 +21,18 @@ export type TaskNotice =
   | { readonly kind: "finished"; readonly task: Task };
 
 export interface NewTask {
+  /** Starting one that exists returns it, so a caller that got no answer can ask again. */
+  readonly id?: string;
   readonly title: string;
   readonly message: string;
-  /** `approval-required` unless given. */
-  readonly runtimeMode?: RuntimeMode;
   readonly projectId?: string;
   readonly model?: ModelChoice;
   readonly outputSchema?: JsonSchema;
+}
+
+/** The task cannot take this now, whatever the Host says. */
+export class TaskStateError extends Error {
+  override readonly name = "TaskStateError";
 }
 
 export interface TaskTrackerOptions {
@@ -44,7 +48,7 @@ export interface TaskTrackerOptions {
   readonly onError?: (error: unknown) => void;
 }
 
-/** Finds what a missed event would have told, such as a webhook the Host gave up on. */
+/** Finds what a missed event would have told. */
 const SWEEP_MS = 5 * 60_000;
 const FIRST_RETRY_MS = 1_000;
 const MAX_RETRY_MS = 60_000;
@@ -65,10 +69,18 @@ const NOT_READY = new Set(["provider_unavailable", "model_unavailable"]);
 /** With the doubling wait between them, about a minute. */
 const MAX_REFUSALS = 7;
 
-const isFinished = (task: Task) =>
+const isFinished = (task: Task): boolean =>
   task.status === "completed" || task.status === "failed" || task.status === "stopped";
 
 const finishedKey = (task: Task) => `finished:${task.requestId}`;
+
+/** A Host's own ids run to hundreds of characters, which a language model would copy wrongly. */
+const requestKey = (hostId: string) =>
+  NodeCrypto.createHash("sha256").update(hostId).digest("base64url").slice(0, 12);
+
+/** It ended and its user knows, so nothing is left to follow. */
+export const isSettled = (task: Task): boolean =>
+  isFinished(task) && task.noticed.includes(finishedKey(task));
 
 /**
  * Follows the tasks one Host works on. An event only says that something changed: the state always
@@ -101,6 +113,7 @@ export class TaskTracker {
   async open(): Promise<void> {
     this.#closed = false;
     this.#following = false;
+    this.#setContact("lost");
     await this.#sweepSoon();
   }
 
@@ -114,48 +127,53 @@ export class TaskTracker {
 
   /** Records a task and sends it. While the Host is away it stays `launching` and is sent later. */
   async start(task: NewTask): Promise<Task> {
-    const id = NodeCrypto.randomUUID();
-    await this.#options.tasks.saveTask({
-      id,
-      host: this.#options.connection.host,
-      // Both as the Host will store them, which is how a lost launch is recognised.
-      title: task.title.trim().replaceAll(/\s+/g, " "),
-      message: task.message.trim(),
-      runtimeMode: task.runtimeMode ?? "approval-required",
-      projectId: task.projectId,
-      model: task.model,
-      outputSchema: task.outputSchema,
-      status: "launching",
-      stopRequested: false,
-      requestId: id,
-      sentUnder: undefined,
-      refusals: 0,
-      threadId: undefined,
-      link: undefined,
-      runId: undefined,
-      waitingOn: [],
-      reply: undefined,
-      output: undefined,
-      problem: undefined,
-      noticed: [],
+    const { tasks } = this.#options;
+    const id = task.id ?? NodeCrypto.randomUUID();
+    await this.#inTurn(id, async () => {
+      if ((await tasks.loadTask(id)) !== undefined) return;
+      await tasks.saveTask({
+        id,
+        // Both as the Host will store them, which is how a lost launch is recognised.
+        title: task.title.trim().replaceAll(/\s+/g, " "),
+        message: task.message.trim(),
+        projectId: task.projectId,
+        model: task.model,
+        outputSchema: task.outputSchema,
+        status: "launching",
+        stopRequested: false,
+        requestId: id,
+        sentUnder: undefined,
+        refusals: 0,
+        threadId: undefined,
+        link: undefined,
+        runId: undefined,
+        waitingOn: [],
+        reply: undefined,
+        output: undefined,
+        problem: undefined,
+        noticed: [],
+      });
     });
     return this.#refresh(id);
   }
 
-  /** Says more on a task's thread, and follows the turn that answers. */
-  async followUp(taskId: string, message: string): Promise<Task> {
+  /** Says more on a task's thread, and follows the turn that answers. A repeated `id` counts once. */
+  async followUp(taskId: string, message: string, id?: string): Promise<Task> {
     await this.#inTurn(taskId, async () => {
       const task = await this.#task(taskId);
-      if (task.threadId === undefined) throw new Error("The task never started on the Host.");
+      if (id !== undefined && task.requestId === id) return;
+      if (task.threadId === undefined) {
+        throw new TaskStateError("The task never started on the Host.");
+      }
       if (task.status !== "running" && !isFinished(task)) {
-        throw new Error(`The task takes no message while it is ${task.status}.`);
+        throw new TaskStateError(`The task takes no message while it is ${task.status}.`);
       }
       await this.#options.tasks.saveTask({
         ...task,
         status: "launching",
         stopRequested: false,
         message: message.trim(),
-        requestId: NodeCrypto.randomUUID(),
+        requestId: id ?? NodeCrypto.randomUUID(),
         sentUnder: undefined,
         refusals: 0,
         waitingOn: [],
@@ -167,11 +185,22 @@ export class TaskTracker {
     return this.#refresh(taskId);
   }
 
-  /** Answers a question the agent asked. Rejects when the answer did not reach the Host. */
-  async answer(taskId: string, requestId: string, answers: Answers): Promise<Task> {
+  /** Answers the question that goes by `key`. Rejects when the answer did not reach the Host. */
+  async answer(taskId: string, key: string, answers: Answers): Promise<Task> {
+    if (this.#contact === "sign_in_required") {
+      throw new SignInRequiredError("The Host needs a new sign-in.");
+    }
     const { threadId } = await this.#task(taskId);
-    if (threadId === undefined) throw new Error("The task has not started on the Host.");
-    await this.#options.connection.answerQuestion(threadId, requestId, answers);
+    if (threadId === undefined) {
+      throw new TaskStateError("The task has not started on the Host.");
+    }
+    const { connection } = this.#options;
+    const { questionIds } = await connection.pendingRequests(threadId);
+    const requestId = questionIds.find((id) => requestKey(id) === key);
+    if (requestId === undefined) {
+      throw new TaskStateError("This question is no longer open.");
+    }
+    await connection.answerQuestion(threadId, requestId, answers);
     return this.#refresh(taskId);
   }
 
@@ -236,14 +265,13 @@ export class TaskTracker {
     if (arrived !== undefined) return this.#save({ ...task, ...arrived, status: "running" });
     // Saved first: after a crash the same request id finds the same thread instead of a second one.
     const sending = await this.#save({ ...task, sentUnder: signIn });
-    const { title, message, runtimeMode, projectId, model, outputSchema } = task;
+    const { title, message, projectId, model, outputSchema } = task;
     const clientRequestId = task.requestId;
     const run =
       threadId === undefined
         ? await connection.launch({
             title,
             message,
-            runtimeMode,
             projectId,
             model,
             outputSchema,
@@ -262,7 +290,7 @@ export class TaskTracker {
         ? { threadId: task.threadId, link: task.link, runId: last.runId }
         : undefined;
     }
-    const known = new Set((await tasks.listTasks(task.host)).map((other) => other.threadId));
+    const known = new Set((await tasks.listTasks()).map((other) => other.threadId));
     for (const { threadId, title, link } of await connection.findThreads(task.title)) {
       if (title !== task.title || known.has(threadId)) continue;
       const first = await connection.userMessage(threadId, "first");
@@ -301,15 +329,16 @@ export class TaskTracker {
     const { questionIds, approvals } = await connection.pendingRequests(threadId);
     const waitingOn: Array<WaitingOn> = approvals.map((item) => ({
       kind: "approval",
-      key: item.itemId,
+      key: requestKey(item.itemId),
       request: item.text,
     }));
-    for (const key of questionIds) {
+    for (const requestId of questionIds) {
+      const key = requestKey(requestId);
       waitingOn.push(
         task.waitingOn.find((waiting) => waiting.key === key) ?? {
           kind: "answer",
           key,
-          questions: await connection.readQuestion(threadId, key),
+          questions: await connection.readQuestion(threadId, requestId),
         },
       );
     }
@@ -371,13 +400,12 @@ export class TaskTracker {
         await connection.open({
           onThread: (threadId) => void this.#changed(threadId),
           onGap: () => void this.#sweepSoon(),
-          onLost: (error) => this.#failed(error),
+          onLost: () => this.#lost(),
         });
         this.#following = true;
         this.#setContact("connected");
       }
-      for (const task of await tasks.listTasks(connection.host)) {
-        if (isFinished(task) && task.noticed.includes(finishedKey(task))) continue;
+      for (const task of await tasks.openTasks()) {
         try {
           await this.#reconcile(task.id);
         } catch (error) {
@@ -388,8 +416,7 @@ export class TaskTracker {
           this.#options.onError?.(error);
         }
       }
-      const { host } = connection;
-      const undelivered = (await tasks.listTasks(host)).some((task) => task.status === "launching");
+      const undelivered = (await tasks.openTasks()).some((task) => task.status === "launching");
       if (undelivered) this.#retrySoon();
       else {
         this.#retryMs = FIRST_RETRY_MS;
@@ -402,9 +429,9 @@ export class TaskTracker {
 
   async #changed(threadId: string): Promise<void> {
     try {
-      const tasks = await this.#options.tasks.listTasks(this.#options.connection.host);
-      const task = tasks.find((candidate) => candidate.threadId === threadId);
-      if (task !== undefined && !isFinished(task)) await this.#reconcile(task.id);
+      const open = await this.#options.tasks.openTasks();
+      const task = open.find((candidate) => candidate.threadId === threadId);
+      if (task !== undefined) await this.#reconcile(task.id);
     } catch (error) {
       this.#failed(error);
     }
@@ -417,14 +444,18 @@ export class TaskTracker {
       this.#unschedule();
       this.#setContact("sign_in_required");
     } else if (error instanceof HostUnreachableError) {
-      // Connecting anew also subscribes anew: a Host that restarted forgot its webhooks.
-      this.#following = false;
-      this.#setContact("lost");
-      this.#retrySoon();
+      this.#lost();
     } else {
       this.#options.onError?.(error);
       this.#sweepIn(SWEEP_MS);
     }
+  }
+
+  #lost(): void {
+    if (this.#closed) return;
+    this.#following = false;
+    this.#setContact("lost");
+    this.#retrySoon();
   }
 
   /** Calls that fail together find the first one's retry in place, so the wait doubles once. */
@@ -465,8 +496,7 @@ export class TaskTracker {
   }
 
   async #task(taskId: string): Promise<Task> {
-    const tasks = await this.#options.tasks.listTasks(this.#options.connection.host);
-    const task = tasks.find((candidate) => candidate.id === taskId);
+    const task = await this.#options.tasks.loadTask(taskId);
     if (task === undefined) throw new Error(`There is no task ${taskId} on this Host.`);
     return task;
   }

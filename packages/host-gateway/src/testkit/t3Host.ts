@@ -24,7 +24,7 @@ const REAL_PROVIDERS = [
   "antigravity",
 ] as const;
 
-const freePort = async (): Promise<number> => {
+export const freePort = async (): Promise<number> => {
   const server = NodeNet.createServer().listen(0, "127.0.0.1");
   await NodeEvents.EventEmitter.once(server, "listening");
   const { port } = server.address() as NodeNet.AddressInfo;
@@ -124,11 +124,8 @@ export class T3Host implements AsyncDisposable {
       .trim();
   }
 
-  /**
-   * Approves a sign-in page as its user does, so that nothing runs without their approval. Returns
-   * where the browser is sent next.
-   */
-  async approveSignIn(page: URL): Promise<string> {
+  /** Approves a sign-in page as its user does. Returns where the browser is sent next. */
+  async approveSignIn(page: URL, access = "approval-required"): Promise<string> {
     const pairing = JSON.parse(await this.t3("auth", "pairing", "create", "--json")) as {
       readonly credential: string;
     };
@@ -137,7 +134,7 @@ export class T3Host implements AsyncDisposable {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         authorization: Object.fromEntries(page.searchParams),
-        decision: { _tag: "pairing-code", access: "approval-required", code: pairing.credential },
+        decision: { _tag: "pairing-code", access, code: pairing.credential },
       }),
     });
     if (!response.ok) throw new Error(`The host refused the sign-in: ${await response.text()}`);
@@ -161,7 +158,6 @@ export class T3Host implements AsyncDisposable {
       HOME: home,
       USERPROFILE: home,
       TMPDIR: this.#folder,
-      T3CODE_MCP_WEBHOOK_ALLOWED_HOSTS: "127.0.0.1",
       T3CODE_TELEMETRY_ENABLED: "false",
     };
   }
