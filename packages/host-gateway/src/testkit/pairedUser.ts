@@ -31,7 +31,7 @@ export class PairedUser {
   }
 
   static async pair(host: T3Host): Promise<PairedUser> {
-    return new PairedUser(host.origin, await host.t3("auth", "session", "issue", "--token-only"));
+    return new PairedUser(host.origin, await host.userToken());
   }
 
   /** Settles what the thread waits on, as the card in the app does. */

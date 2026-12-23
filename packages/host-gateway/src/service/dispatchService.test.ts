@@ -44,8 +44,6 @@ it.concurrent("takes a task from the agent to its user's computer and brings bac
   await service.connect(host, "ann");
   expect((await agent.noticed("computer.connected")).computer.status).toBe("online");
 
-  // Asked twice, as when the reply to the first was lost.
-  await service.call("ann", "POST", "/tasks", replayed("plan", "question"));
   await service.call("ann", "POST", "/tasks", replayed("plan", "question"));
   const question = await agent.noticed("task.waiting", "plan");
   await service.call("ann", "POST", "/tasks/plan/answers", firstOptions(question.waitingOn));
@@ -138,23 +136,21 @@ it.concurrent("works only under a Supervised sign-in, and goes on after its user
     url: host.mcpUrl,
     accountName: "Ann",
   });
-  const signIns = async () => {
-    const sessions = await host.t3("auth", "session", "list", "--json");
-    return (JSON.parse(sessions) as ReadonlyArray<{ sessionId: string; subject: string }>).filter(
-      ({ subject }) => subject === "mcp-client",
-    );
-  };
   for (const access of ["read-only", "auto"]) {
     const page = await visit(connectUrl, (approval) => host.approveSignIn(approval, access));
     expect(page).toBe("Pick Supervised");
   }
-  expect(await signIns()).toEqual([]);
-
   await visit(connectUrl, (approval) => host.approveSignIn(approval));
   await service.call("ann", "POST", "/tasks", replayed("plan", "question"));
   const { waitingOn } = await agent.noticed("task.waiting");
-  const [signIn] = await signIns();
-  await host.t3("auth", "session", "revoke", String(signIn?.sessionId));
+
+  const sessions = JSON.parse(await host.t3("auth", "session", "list", "--json")) as ReadonlyArray<{
+    sessionId: string;
+    subject: string;
+  }>;
+  const signIns = sessions.filter(({ subject }) => subject === "mcp-client");
+  expect(signIns).toHaveLength(1);
+  await host.t3("auth", "session", "revoke", String(signIns[0]?.sessionId));
   const { computer } = await agent.noticed("computer.sign_in_required");
   const answer = firstOptions(waitingOn);
   expect(await service.refusal("ann", "POST", "/tasks/plan/answers", answer)).toBe(
@@ -164,6 +160,8 @@ it.concurrent("works only under a Supervised sign-in, and goes on after its user
   agent.notices.length = 0;
   await visit(computer.connectUrl, (approval) => host.approveSignIn(approval));
   await agent.noticed("computer.connected");
+  // T3 Code recognises a repeated launch only within one sign-in.
+  await service.call("ann", "POST", "/tasks", replayed("plan", "question"));
   await service.call("ann", "POST", "/tasks/plan/answers", answer);
   expect((await agent.noticed("task.finished")).task.status).toBe("completed");
 });

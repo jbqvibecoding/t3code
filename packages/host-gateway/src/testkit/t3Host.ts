@@ -42,6 +42,7 @@ export class T3Host implements AsyncDisposable {
   readonly #folder: string;
   readonly #port: number;
   #server: NodeChildProcess.ChildProcess | undefined;
+  #userToken: Promise<string> | undefined;
 
   private constructor(folder: string, port: number) {
     this.#folder = folder;
@@ -124,21 +125,31 @@ export class T3Host implements AsyncDisposable {
       .trim();
   }
 
+  /** The session of a user who has T3 Code open. Kept, because every `t3` command takes seconds. */
+  userToken(): Promise<string> {
+    this.#userToken ??= this.t3("auth", "session", "issue", "--token-only");
+    return this.#userToken;
+  }
+
   /** Approves a sign-in page as its user does. Returns where the browser is sent next. */
   async approveSignIn(page: URL, access = "approval-required"): Promise<string> {
-    const pairing = JSON.parse(await this.t3("auth", "pairing", "create", "--json")) as {
-      readonly credential: string;
-    };
-    const response = await fetch(`${this.origin}/oauth/mcp/decision`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        authorization: Object.fromEntries(page.searchParams),
-        decision: { _tag: "pairing-code", access, code: pairing.credential },
-      }),
+    const { credential } = await this.#post<{ credential: string }>("/api/auth/pairing-token", {});
+    const { redirectTo } = await this.#post<{ redirectTo: string }>("/oauth/mcp/decision", {
+      authorization: Object.fromEntries(page.searchParams),
+      decision: { _tag: "pairing-code", access, code: credential },
     });
-    if (!response.ok) throw new Error(`The host refused the sign-in: ${await response.text()}`);
-    return ((await response.json()) as { readonly redirectTo: string }).redirectTo;
+    return redirectTo;
+  }
+
+  async #post<Body>(path: string, body: object): Promise<Body> {
+    const authorization = `Bearer ${await this.userToken()}`;
+    const response = await fetch(`${this.origin}${path}`, {
+      method: "POST",
+      headers: { authorization, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
+    return (await response.json()) as Body;
   }
 
   async [Symbol.asyncDispose](): Promise<void> {
