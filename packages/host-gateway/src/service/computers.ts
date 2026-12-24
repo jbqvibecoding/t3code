@@ -87,8 +87,8 @@ export interface ComputersOptions {
   readonly publicUrl: string;
   /** What users call the agent. At most 40 characters, or T3 Code cuts the account name off. */
   readonly agentName: string;
-  /** The domains a computer's address may be under, or `any` when its user runs the service. */
-  readonly computerDomains: ReadonlyArray<string> | "any";
+  /** The domains a computer's address may be under. */
+  readonly computerDomains: ReadonlyArray<string>;
   readonly onError: (error: unknown) => void;
 }
 
@@ -113,20 +113,28 @@ const linkedCredentials = (id: string): CredentialStore => ({
   saveCredentials: async () => undefined,
 });
 
+/** Its first sentence, for a task that the agent gave no title. */
+function titleOf(message: string): string {
+  const sentences = message.split(/[。！？\n]|[.!?]\s/);
+  const first = sentences.find((sentence) => sentence.trim() !== "") ?? message;
+  // By characters, because half an emoji would not come back from the Host as it was sent.
+  const characters = [...first.trim()];
+  return characters.length > 50 ? `${characters.slice(0, 49).join("")}…` : characters.join("");
+}
+
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /**
  * The MCP URL of the computer that a pasted address belongs to. Only T3 Connect's own domain is
  * let through, whose names lead to users' computers and never into the service's network.
  */
-function computerAddress(pasted: string, domains: ReadonlyArray<string> | "any"): string {
+function computerAddress(pasted: string, domains: ReadonlyArray<string>): string {
   const url = URL.parse(pasted.trim());
   const isLocal = url !== null && LOOPBACK.has(url.hostname);
   const allowed =
     url !== null &&
     (url.protocol === "https:" || (isLocal && url.protocol === "http:")) &&
-    (domains === "any" ||
-      domains.some((domain) => url.hostname === domain || url.hostname.endsWith(`.${domain}`)));
+    domains.some((domain) => url.hostname === domain || url.hostname.endsWith(`.${domain}`));
   if (allowed) return `${url.origin}/mcp`;
   if (isLocal || url?.protocol === "http:") {
     throw new ServiceError(
@@ -320,10 +328,8 @@ export class Computers {
     const { id, computerId, title, message, model, outputSchema } = request;
     const known = id === undefined ? undefined : this.#options.database.task(userId, id);
     const computer = known ? this.#computer(known.computerId) : this.#choose(userId, computerId);
-    const [firstLine = message] = message.trim().split("\n");
     const task = await computer.tracker.start({
-      // By characters, because half an emoji would not come back from the Host as it was sent.
-      title: title ?? [...firstLine].slice(0, 80).join(""),
+      title: title ?? titleOf(message),
       message,
       ...(id === undefined ? {} : { id }),
       ...(model === undefined ? {} : { model }),

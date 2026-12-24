@@ -8,11 +8,12 @@ import * as z from "zod";
 
 import { demoChat } from "./demoChat.ts";
 import { startDispatchService } from "./service/dispatchService.ts";
-import { serviceSettings } from "./service/serviceSettings.ts";
+import { chatSettings, serviceSettings } from "./service/serviceSettings.ts";
 
 const USAGE = `Usage:
-  chat   Try it on this computer. A chat in this terminal stands in for your agent.
-  serve  Run the service that your agent calls. The README lists its environment variables.
+  chat   Try it. A chat in this terminal stands in for your agent.
+  serve  Run the service that your agent calls.
+The README says how, and lists the environment variables.
 `;
 
 const CHAT_FOLDER = NodePath.join(NodeOS.homedir(), ".t3-host-gateway");
@@ -38,6 +39,7 @@ async function chat(): Promise<void> {
   const log = NodePath.join(CHAT_FOLDER, "chat.log");
   await demoChat(
     CHAT_FOLDER,
+    chatSettings(process.env),
     logTo((line) => NodeFS.appendFileSync(log, line, { mode: 0o600 })),
   );
 }
