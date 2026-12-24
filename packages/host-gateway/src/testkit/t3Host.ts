@@ -1,4 +1,5 @@
 import * as NodeChildProcess from "node:child_process";
+import * as NodeCrypto from "node:crypto";
 import * as NodeEvents from "node:events";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeNet from "node:net";
@@ -24,10 +25,18 @@ const REAL_PROVIDERS = [
   "antigravity",
 ] as const;
 
+/**
+ * Below the ports that systems hand out to outgoing connections, because one of these could take
+ * the port before its server listens there, or while that is down.
+ */
 export const freePort = async (): Promise<number> => {
-  const server = NodeNet.createServer().listen(0, "127.0.0.1");
-  await NodeEvents.EventEmitter.once(server, "listening");
-  const { port } = server.address() as NodeNet.AddressInfo;
+  const port = NodeCrypto.randomInt(10_000, 32_768);
+  const server = NodeNet.createServer().listen(port, "127.0.0.1");
+  const isFree = await NodeEvents.EventEmitter.once(server, "listening").then(
+    () => true,
+    () => false,
+  );
+  if (!isFree) return freePort();
   server.close();
   await NodeEvents.EventEmitter.once(server, "close");
   return port;
