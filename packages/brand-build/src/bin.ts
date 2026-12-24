@@ -60,6 +60,8 @@ function runnerIn(source: string, brand: Brand, { names }: Renaming): Run {
   const env: NodeJS.ProcessEnv = {
     ...Object.fromEntries(Object.entries(process.env).map(([key, value]) => [names(key), value])),
     [names("T3CODE_AGENT_LINK_URL")]: brand.service,
+    // T3 Code's build takes it for the place that updates come from, and writes it into the app.
+    GITHUB_REPOSITORY: undefined,
     PATH: `${NodePath.join(source, "node_modules/.bin")}${NodePath.delimiter}${process.env.PATH}`,
   };
   return (program, args, settings) => {

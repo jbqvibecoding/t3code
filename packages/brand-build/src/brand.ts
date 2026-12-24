@@ -24,6 +24,8 @@ const T3 = /(?:^|[^a-z])t3|t3code/i;
 
 /** Plain enough to stand in any code, whatever quotes are around it. */
 const HTTPS = /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d+)?(\/[\w.~%-]+)*$/;
+/** The demo chat of `packages/host-gateway`, to try the app on one computer without a server. */
+const THIS_COMPUTER = /^http:\/\/127\.0\.0\.1:\d+$/;
 const isHttps = (value: string, originOnly = false) => {
   const match = HTTPS.exec(value);
   return match !== null && (!originOnly || match[1] === undefined);
@@ -54,7 +56,11 @@ const RULES: ReadonlyArray<readonly [keyof Brand, (value: string) => boolean, st
   ["website", (url) => isHttps(url, true), "an https address without a path or a / at its end"],
   ["help", (url) => isHttps(url), "an https address without a / at its end"],
   ["privacy", (url) => isHttps(url), "an https address without a / at its end"],
-  ["service", (url) => isHttps(url, true), "an https address without a path or a / at its end"],
+  [
+    "service",
+    (url) => isHttps(url, true) || THIS_COMPUTER.test(url),
+    "an https address without a path or a / at its end, or http://127.0.0.1 with a port",
+  ],
   ["downloads", (url) => isHttps(url), "an https address without a / at its end"],
 ];
 
