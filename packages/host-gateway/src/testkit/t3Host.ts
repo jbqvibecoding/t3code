@@ -148,6 +148,11 @@ export class T3Host implements AsyncDisposable {
     await this.#post("/api/agent-link/connect", { code });
   }
 
+  /** What the program shows on the computer's screen for a phone to scan. */
+  async phoneCode(): Promise<{ readonly url: string; readonly code: string }> {
+    return this.#post("/api/agent-link/phone-code", {});
+  }
+
   async unlinkAgent(): Promise<void> {
     await this.#post("/api/agent-link/disconnect", {});
   }

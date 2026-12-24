@@ -1923,6 +1923,11 @@ function codexThreadRuntimeParams(input: {
     config: {
       ...CODEX_THREAD_CONFIG,
       ...(input.backgroundCompaction ? CODEX_BACKGROUND_COMPACTION_CONFIG : {}),
+      // Codex never asks before it opens a picture, wherever that is, nor before it types into a
+      // program that somebody approved, which may be a shell.
+      ...(mcpSession?.mustAsk === true
+        ? { "features.view_image": false, "features.unified_exec_tty": false }
+        : {}),
       ...(input.reasoningEffort === undefined
         ? {}
         : { model_reasoning_effort: input.reasoningEffort }),

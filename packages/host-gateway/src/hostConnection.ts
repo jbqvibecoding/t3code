@@ -70,8 +70,10 @@ export interface ThreadItem {
 export interface PendingRequests {
   /** Answer each with `answerQuestion`. */
   readonly questionIds: ReadonlyArray<string>;
-  /** Only a person can settle these, in T3 Code. */
+  /** Only a person can settle these, in T3 Code or on a phone paired with it. */
   readonly approvals: ReadonlyArray<ThreadItem>;
+  /** As `approvals`. The Host leaves them out when it counts what is pending. */
+  readonly secrets: ReadonlyArray<ThreadItem>;
 }
 
 export interface Question {
@@ -378,25 +380,20 @@ export class HostConnection {
             "requestIds",
           );
     const approvals: Array<ThreadItem> = [];
+    const secrets: Array<ThreadItem> = [];
     for (let pages = 1; ; pages++) {
-      approvals.push(
-        ...page
-          .objects("items")
-          .map(excerpt)
-          .filter(
-            (item) =>
-              item.status === "waiting" &&
-              item.type.endsWith("_request") &&
-              item.type !== "user_input_request",
-          ),
-      );
+      for (const item of page.objects("items").map(excerpt)) {
+        if (item.status !== "waiting" || !item.type.endsWith("_request")) continue;
+        if (item.type === "secret_request") secrets.push(item);
+        else if (item.type !== "user_input_request") approvals.push(item);
+      }
       // Sub-agents can write many items after the one that waits.
       const earlier = page.value("earlierPosition");
       const allFound = approvals.length + questionIds.length >= count;
       if (allFound || typeof earlier !== "number" || pages === MAX_ACTIVITY_PAGES) break;
       page = await this.#activity(threadId, earlier);
     }
-    return { questionIds, approvals };
+    return { questionIds, approvals, secrets };
   }
 
   /** The last thing the agent said in a run, in full. */

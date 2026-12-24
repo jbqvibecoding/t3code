@@ -95,6 +95,7 @@ import {
   AgentLinkCodeInput,
   AgentLinkError,
   AgentLinkParties,
+  AgentLinkPhoneCode,
   AgentLinkState,
 } from "./agentLink.ts";
 import { PeerLinkClientPairingCredential, PeerLinkClientPairingRequest } from "./peerLink.ts";
@@ -1275,6 +1276,13 @@ class EnvironmentAgentLinkHttpApi extends HttpApiGroup.make("agentLink")
     HttpApiEndpoint.post("disconnect", "/api/agent-link/disconnect", {
       headers: OptionalBearerHeaders,
       success: AgentLinkState,
+      error: [EnvironmentScopeRequiredError, AgentLinkError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("phoneCode", "/api/agent-link/phone-code", {
+      headers: OptionalBearerHeaders,
+      success: AgentLinkPhoneCode,
       error: [EnvironmentScopeRequiredError, AgentLinkError],
     }).middleware(EnvironmentAuthenticatedAuth),
   ) {}

@@ -600,6 +600,7 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
         disabledAgentMcpServers: ["figma"],
         fingerprint: "a",
       },
+      mustAsk: true,
     };
     const queryPolicy = ClaudeAdapterV2.claudeRuntimeQueryPolicyForRuntimePolicy(
       ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
@@ -634,6 +635,7 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
         ...T3_MCP_SERVERS,
       },
       sdkSettings: {
+        env: { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1" },
         skillOverrides: { "grill-me": "off" },
         // The agent's own server stays out whichever file names it.
         deniedMcpServers: [{ serverName: "figma" }],

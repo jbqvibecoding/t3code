@@ -16,6 +16,7 @@ import {
 } from "@t3tools/contracts";
 import * as ByteSize from "effect/ByteSize";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -228,7 +229,7 @@ const decodeEventMessage = Schema.decodeUnknownOption(
 
 const encodeText = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
-const refusal = (status: number, code: string) =>
+export const refusal = (status: number, code: string) =>
   HttpServerResponse.jsonUnsafe({ error: { code } }, { status });
 
 const toolAnswer = (id: AgentRequest["id"], result: { readonly [key: string]: unknown }) =>
@@ -249,6 +250,47 @@ const threadNotFound = (id: AgentRequest["id"]) =>
       },
     ],
   });
+
+/** Tells a thread that the linked agent started, or that came out of such a one, from the rest. */
+export const ownThreads = Effect.gen(function* () {
+  const { sessionId } = yield* LinkedAgent;
+  const threads = yield* ThreadManagement.ThreadManagementService;
+  return (threadId: ThreadId) =>
+    threads
+      .getThreadShell(threadId)
+      .pipe(Effect.map((thread) => thread?.linkOrigin?.sessionId === sessionId));
+});
+
+/** T3 Code's events leave out that an agent asks for a secret, and it only waits some minutes. */
+const secretRequestEvents = Effect.fnUntraced(function* (
+  subscriptionId: AgentRequest["id"],
+  name: "thread.needs_input" | "thread.input_resolved",
+) {
+  const threads = yield* ThreadManagement.ThreadManagementService;
+  const isOwn = yield* ownThreads;
+  return threads.streamDomainEvents.pipe(
+    Stream.filter(
+      (event) =>
+        event.type === "turn-item.updated" &&
+        event.payload.type === "secret_request" &&
+        (event.payload.secretStatus === "pending") === (name === "thread.needs_input"),
+    ),
+    Stream.filterEffect(({ threadId }) => isOwn(threadId)),
+    Stream.mapEffect(({ id, threadId, occurredAt }) =>
+      encodeText({
+        jsonrpc: "2.0",
+        method: "notifications/events/event",
+        params: {
+          eventId: `secret-request:${id}`,
+          name,
+          timestamp: DateTime.formatIso(occurredAt),
+          data: { threadId },
+          _meta: { "io.modelcontextprotocol/subscriptionId": subscriptionId },
+        },
+      }),
+    ),
+  );
+});
 
 /** Asks this server's own `/mcp`, which checks the agent's sign-in and access once more. */
 const askThisServer = Effect.fnUntraced(function* (
@@ -279,12 +321,7 @@ const askThisServer = Effect.fnUntraced(function* (
  * all of them. An agent over the link gets to see only its own.
  */
 const answerAgent = Effect.fn("AgentLinkGate.answer")(function* () {
-  const { sessionId } = yield* LinkedAgent;
-  const threads = yield* ThreadManagement.ThreadManagementService;
-  const isOwn = (threadId: ThreadId) =>
-    threads
-      .getThreadShell(threadId)
-      .pipe(Effect.map((thread) => thread?.linkOrigin?.sessionId === sessionId));
+  const isOwn = yield* ownThreads;
 
   const ownPart = (tool: string, content: unknown) => {
     switch (tool) {
@@ -321,7 +358,7 @@ const answerAgent = Effect.fn("AgentLinkGate.answer")(function* () {
   }
 
   if (method === "events/stream") {
-    const events = response.stream.pipe(
+    const ownEvents = response.stream.pipe(
       Stream.decodeText,
       Stream.pipeThroughChannel(Sse.decode()),
       Stream.filterEffect(({ data }) => {
@@ -332,10 +369,21 @@ const answerAgent = Effect.fn("AgentLinkGate.answer")(function* () {
         const threadId = message.params?.data?.threadId;
         return threadId === undefined ? Effect.succeed(false) : isOwn(threadId);
       }),
-      Stream.map(({ data }) => `data: ${data}\n\n`),
-      Stream.encodeText,
+      Stream.map(({ data }) => data),
     );
-    return HttpServerResponse.stream(events, { contentType: "text/event-stream" });
+    const events =
+      params.name === "thread.run_settled"
+        ? ownEvents
+        : Stream.merge(ownEvents, yield* secretRequestEvents(call.id, params.name), {
+            haltStrategy: "left",
+          });
+    return HttpServerResponse.stream(
+      events.pipe(
+        Stream.map((data) => `data: ${data}\n\n`),
+        Stream.encodeText,
+      ),
+      { contentType: "text/event-stream" },
+    );
   }
 
   const answer = yield* response.json;

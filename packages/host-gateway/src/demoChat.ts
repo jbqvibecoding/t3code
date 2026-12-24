@@ -245,9 +245,12 @@ class DemoChat {
   #showWaiting(task: TaskView, waitingOn: WaitingOn): void {
     if (this.#shown.has(waitingOn.key)) return;
     this.#shown.add(waitingOn.key);
-    if (waitingOn.kind === "approval") {
-      this.#say(`agent 想执行：\n\n${indent(waitingOn.request)}\n`);
-      this.#say(`只有你能在 T3 Code 里批准：${task.link ?? task.title}`);
+    if (waitingOn.kind !== "answer") {
+      const isApproval = waitingOn.kind === "approval";
+      this.#say(
+        `${isApproval ? "agent 想执行" : "agent 要你填一个密钥"}：\n\n${indent(waitingOn.request)}\n`,
+      );
+      this.#say(`只有你能${isApproval ? "批准" : "填"}，打开：${task.link ?? task.title}`);
       return;
     }
     const { key, questions } = waitingOn;

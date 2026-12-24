@@ -1,6 +1,7 @@
 import {
   AuthAccessReadScope,
   AuthAccessWriteScope,
+  AuthOrchestrationOperateScope,
   EnvironmentHttpApi,
   mcpClientScopes,
 } from "@t3tools/contracts";
@@ -45,6 +46,15 @@ export const layer = HttpApiBuilder.group(
         Effect.fn("environment.agentLink.disconnect")(function* () {
           yield* requireEnvironmentScope(AuthAccessWriteScope);
           return yield* agentLink.disconnect;
+        }),
+      )
+      .handle(
+        "phoneCode",
+        Effect.fn("environment.agentLink.phoneCode")(function* () {
+          yield* requireEnvironmentScope(AuthAccessWriteScope);
+          // The phone's sign-in has no scope of its own, but it answers for the user in tasks.
+          yield* requireEnvironmentScope(AuthOrchestrationOperateScope);
+          return yield* agentLink.newPhoneCode;
         }),
       );
   }),

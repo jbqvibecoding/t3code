@@ -6,12 +6,36 @@ import * as NodeReadline from "node:readline";
 
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
-/** Uses the tools that T3 Code hands every agent. */
 export type Order =
+  /** Asks the user before it goes on, as for a command it wants to run. */
+  | { readonly do: "ask"; readonly command: string }
+  /** These use the tools that T3 Code hands every agent. */
   | { readonly do: "list_tools" }
   | { readonly do: "call_tool"; readonly name: string; readonly arguments: object };
 
-async function follow(order: Order): Promise<unknown> {
+const send = (message: object) =>
+  process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+
+/** What T3 Code has yet to answer, by the id of the question. */
+const asked = new Map<number, (answer: unknown) => void>();
+
+const OPTIONS = [
+  { optionId: "yes", name: "Allow", kind: "allow_once" },
+  { optionId: "always", name: "Always allow", kind: "allow_always" },
+  { optionId: "no", name: "Reject", kind: "reject_once" },
+];
+
+function askUser(sessionId: string, command: string): Promise<unknown> {
+  const id = asked.size + 1;
+  const toolCall = { toolCallId: `call-${id}`, kind: "execute", title: command };
+  const answer = new Promise((resolve) => asked.set(id, resolve));
+  const params = { sessionId, options: OPTIONS, toolCall: { ...toolCall, rawInput: { command } } };
+  send({ id, method: "session/request_permission", params });
+  return answer;
+}
+
+async function follow(sessionId: string, order: Order): Promise<unknown> {
+  if (order.do === "ask") return askUser(sessionId, order.command);
   const { T3_ACP_MCP_ENDPOINT: url = "", T3_ACP_MCP_AUTHORIZATION: authorization = "" } =
     process.env;
   const client = new Client({ name: "obedient-agent", version: "1" });
@@ -27,9 +51,6 @@ async function follow(order: Order): Promise<unknown> {
   }
 }
 
-const send = (message: object) =>
-  process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
-
 interface Prompt {
   readonly sessionId: string;
   readonly prompt: ReadonlyArray<{ readonly text?: string }>;
@@ -44,7 +65,9 @@ async function handle(method: string, params: unknown): Promise<object> {
     // T3 Code wraps the message in instructions of its own.
     const orders = JSON.parse(text.slice(text.indexOf("[{"), text.lastIndexOf("}]") + 2));
     const results: Array<unknown> = [];
-    for (const order of orders as ReadonlyArray<Order>) results.push(await follow(order));
+    for (const order of orders as ReadonlyArray<Order>) {
+      results.push(await follow(sessionId, order));
+    }
     const content = { type: "text", text: JSON.stringify(results) };
     const update = { sessionUpdate: "agent_message_chunk", content };
     send({ method: "session/update", params: { sessionId, update } });
@@ -54,8 +77,9 @@ async function handle(method: string, params: unknown): Promise<object> {
 }
 
 NodeReadline.createInterface({ input: process.stdin }).on("line", (line) => {
-  const { id, method, params } = JSON.parse(line);
-  if (id === undefined || method === undefined) return;
+  const { id, method, params, result: answer } = JSON.parse(line);
+  if (method === undefined) return asked.get(id)?.(answer);
+  if (id === undefined) return;
   handle(method, params).then(
     (result) => send({ id, result }),
     (error: Error) => send({ id, error: { code: -32603, message: error.message } }),

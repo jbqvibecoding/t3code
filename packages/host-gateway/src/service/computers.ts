@@ -11,6 +11,7 @@ import { type HostContact, type TaskNotice, TaskTracker } from "../taskTracker.t
 import type { ComputerLinks } from "./computerLinks.ts";
 import { newConnectCode, typedConnectCode } from "./connectCodes.ts";
 import type { ComputerNoticeType, NoticeDelivery } from "./noticeDelivery.ts";
+import { type Phone, PhoneLine } from "./phoneLine.ts";
 import type { ComputerRecord, ServiceDatabase, TaskRecord } from "./serviceDatabase.ts";
 
 /** `offline` says nothing about whether its agents still work. */
@@ -43,7 +44,7 @@ export interface TaskView {
   readonly id: string;
   readonly title: string;
   readonly status: TaskStatus;
-  /** Opens the task in T3 Code. */
+  /** Where the user approves what it asks: on their phone, or in T3 Code for one added by address. */
   readonly link: string | undefined;
   readonly waitingOn: ReadonlyArray<WaitingOn>;
   readonly reply: string | undefined;
@@ -193,15 +194,34 @@ export class Computers {
     return this.#options.database.invitation(typedConnectCode(code))?.accountName;
   }
 
-  /** Uses a code up for the computer that will come back with `secret`. False as `usableCode`. */
-  link(code: string, secret: string, name: string): boolean {
+  /**
+   * Uses a code up for the computer that will come back with `secret`, and returns its id.
+   * Undefined as `usableCode`.
+   */
+  link(code: string, secret: string, name: string): string | undefined {
     const record = this.#options.database.linkComputer(typedConnectCode(code), secret, name);
     if (record !== undefined && !this.#computers.has(record.id)) this.#add(record);
-    return record !== undefined;
+    return record?.id;
   }
 
   linkedWith(secret: string): ComputerRecord | undefined {
     return this.#options.database.linkedComputer(secret);
+  }
+
+  /** What a phone's page talks to. Undefined unless it is a linked computer's. */
+  phoneLine(id: string, phone: Phone): PhoneLine | undefined {
+    const record = this.#computers.get(id)?.record;
+    if (record?.isLinked !== true) return undefined;
+    return new PhoneLine(record.host, this.#options.links.fetch(id), phone);
+  }
+
+  phoneTask(
+    id: string,
+    taskId: string,
+  ): { readonly computer: ComputerRecord; readonly task: Task } | undefined {
+    const computer = this.#computer(id).record;
+    const found = this.#options.database.task(computer.userId, taskId);
+    return found?.computerId === id ? { computer, task: found.task } : undefined;
   }
 
   /** A linked computer can be called from now on. */
@@ -491,7 +511,7 @@ export class Computers {
       id,
       title,
       status,
-      link: isLinked ? undefined : link,
+      link: isLinked ? `${this.#options.publicUrl}/computers/${computerId}/tasks/${id}` : link,
       waitingOn,
       reply,
       output,

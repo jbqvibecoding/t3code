@@ -3202,15 +3202,20 @@ export function claudeMcpQueryOverrides(input: {
         timeout: CLAUDE_T3_MCP_TOOL_TIMEOUT_MS,
       },
     },
-    ...claudeToolSwitchSettings(tools),
+    ...claudeToolSwitchSettings(tools, session.mustAsk === true),
   };
 }
 
-function claudeToolSwitchSettings(tools: McpProviderSession.McpProviderSessionTools) {
+function claudeToolSwitchSettings(
+  tools: McpProviderSession.McpProviderSessionTools,
+  mustAsk: boolean,
+) {
   const serversOff = tools.disabledAgentMcpServers ?? [];
-  if (tools.disabledSkills.length === 0 && serversOff.length === 0) return {};
+  if (tools.disabledSkills.length === 0 && serversOff.length === 0 && !mustAsk) return {};
   return {
     sdkSettings: {
+      // A subagent in the background outlives the turn, and without one its requests are denied.
+      ...(mustAsk ? { env: { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1" } } : {}),
       // The flag-settings layer outranks the user's and project's
       // settings files, so an "off" here hides the skill from both the
       // model and the slash menu whatever those files say.
@@ -4357,6 +4362,7 @@ function withThreadSkillSettings(
   return {
     ...launch,
     ...thread,
+    ...(thread.env === undefined ? {} : { env: { ...launch.env, ...thread.env } }),
     skillOverrides: { ...launch.skillOverrides, ...thread.skillOverrides },
     ...(launch.deniedMcpServers === undefined && thread.deniedMcpServers === undefined
       ? {}
@@ -4853,6 +4859,18 @@ function fileNameFromClaudeTool(toolName: string, input: ClaudeNativeToolInput):
     firstStringInputField(input, ["file_path", "notebook_path", "path", "filename", "fileName"]) ??
     `${toolName} result`
   );
+}
+
+/** What a file tool is about to write. The patch in its result takes the place of this. */
+function requestedChangeFromClaudeTool(input: ClaudeNativeToolInput) {
+  const oldStr = inputRecordValue(input, "old_string");
+  const newStr = ["new_string", "content", "new_source"]
+    .map((key) => inputRecordValue(input, key))
+    .find((value) => typeof value === "string");
+  return {
+    ...(typeof oldStr === "string" ? { oldStr } : {}),
+    ...(newStr === undefined ? {} : { newStr }),
+  };
 }
 
 type ClaudeNativeToolOutput =
@@ -8785,6 +8803,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                     type: "file_change",
                     fileName: fileNameFromClaudeTool(input.toolName, input.toolInput),
                     ...(outputText.length === 0 ? {} : { diffStr: outputText }),
+                    ...(input.status === "running"
+                      ? requestedChangeFromClaudeTool(input.toolInput)
+                      : {}),
                   }
                 : itemType === "web_search"
                   ? {

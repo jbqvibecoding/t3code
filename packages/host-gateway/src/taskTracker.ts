@@ -10,6 +10,7 @@ import {
   type ModelChoice,
   type RunOutcome,
   SignInRequiredError,
+  type ThreadItem,
 } from "./hostConnection.ts";
 import type { Task, TaskStatus, TaskStore, WaitingOn } from "./taskStore.ts";
 
@@ -315,7 +316,7 @@ export class TaskTracker {
       // A question outlives its turn when the Host restarts. The answer then starts a new turn,
       // so the thread's latest one is followed from here.
       ...(ended === undefined ? {} : { runId: undefined }),
-      status: waitingOn.some((waiting) => waiting.kind === "approval")
+      status: waitingOn.some((waiting) => waiting.kind !== "answer")
         ? "waiting_approval"
         : waitingOn.length > 0
           ? "waiting_answer"
@@ -326,12 +327,16 @@ export class TaskTracker {
 
   async #waitingOn(task: Task, threadId: string): Promise<ReadonlyArray<WaitingOn>> {
     const { connection } = this.#options;
-    const { questionIds, approvals } = await connection.pendingRequests(threadId);
-    const waitingOn: Array<WaitingOn> = approvals.map((item) => ({
-      kind: "approval",
+    const { questionIds, approvals, secrets } = await connection.pendingRequests(threadId);
+    const only = (kind: "approval" | "secret") => (item: ThreadItem) => ({
+      kind,
       key: requestKey(item.itemId),
       request: item.text,
-    }));
+    });
+    const waitingOn: Array<WaitingOn> = [
+      ...approvals.map(only("approval")),
+      ...secrets.map(only("secret")),
+    ];
     for (const requestId of questionIds) {
       const key = requestKey(requestId);
       waitingOn.push(

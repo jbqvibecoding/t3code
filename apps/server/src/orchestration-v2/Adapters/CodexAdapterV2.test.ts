@@ -672,6 +672,7 @@ function makeCodexReplayTurn(input: {
 
 function codexReplayPreamble(input: {
   readonly backgroundCompaction?: boolean;
+  readonly mustAsk?: boolean;
   readonly nativeThreadId: string;
   readonly nativeTurnId: string;
   readonly prompt: string;
@@ -729,7 +730,12 @@ function codexReplayPreamble(input: {
                 "features.async_compaction": true,
                 suppress_unstable_features_warning: true,
               }
-            : CodexAdapterV2.CODEX_THREAD_CONFIG,
+            : {
+                ...CodexAdapterV2.CODEX_THREAD_CONFIG,
+                ...(input.mustAsk
+                  ? { "features.view_image": false, "features.unified_exec_tty": false }
+                  : {}),
+              },
         },
       },
     },
@@ -2723,9 +2729,11 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           disabledAgentMcpServers: ["absent", "dotted.name", "remote"],
           fingerprint: "a",
         },
+        mustAsk: true,
       });
       const requests: Array<unknown> = [];
       const preamble = codexReplayPreamble({
+        mustAsk: true,
         nativeThreadId: "launch-mcp-thread",
         nativeTurnId: "unused",
         prompt: "unused",
@@ -2777,6 +2785,8 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             "tools.update_plan.enabled": true,
             mcp_optional_startup_grace_ms: 10_000,
             "features.concurrent_reasoning_summaries": true,
+            "features.view_image": false,
+            "features.unified_exec_tty": false,
             "shell_environment_policy.set.T3CODE_THREAD_ID": `thread-${scenario}`,
             "mcp_servers.envprobe.env.T3CODE_THREAD_ID": `thread-${scenario}`,
             "mcp_servers.shared": {

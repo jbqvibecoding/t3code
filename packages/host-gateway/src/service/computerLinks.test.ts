@@ -8,6 +8,7 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import { expect, it } from "vite-plus/test";
 
 import { HostConnection } from "../hostConnection.ts";
+import { PHONE_PATHS } from "../phoneApi.ts";
 import { GatewayRun, hostStore } from "../testkit/gatewayRun.ts";
 import type { Order } from "../testkit/obedientAgent.ts";
 import { PairedUser } from "../testkit/pairedUser.ts";
@@ -62,6 +63,7 @@ it.concurrent("gives the agent its own work on a computer, and nothing else ther
   const intruder = NodeHttp.createServer((request, response) => {
     const answers: Record<string, object> = {
       "/agent-link/v1/lookup": { agentName: "Test agent", accountName: "Ann" },
+      "/agent-link/v1/computer": { computerId: "ann's" },
     };
     response.end(JSON.stringify(answers[request.url ?? ""]));
   });
@@ -142,6 +144,19 @@ it.concurrent("gives the agent its own work on a computer, and nothing else ther
     expect(await outcome(name, { threadId, ...input })).toContain("thread_not_found");
   }
   expect(await outcome("t3_thread_list", { allProjects: true })).not.toContain("My own plan");
+
+  // Phones answer through it, but it cannot answer itself, and theirs stops at the agent's tasks.
+  const ask = (path: string, body: object, token = "") =>
+    fetch(`${host.origin}${path}`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+    });
+  expect((await ask(PHONE_PATHS.task, { threadId })).status).toBe(401);
+  const { code } = await host.phoneCode();
+  const paired = await ask(PHONE_PATHS.pair, { code });
+  const { token } = (await paired.json()) as { token: string };
+  expect((await ask(PHONE_PATHS.task, { threadId }, token)).status).toBe(404);
 
   // Nor does it get any further by telling an agent there to do it.
   await using gateway = await GatewayRun.open(host, store, { fetch });

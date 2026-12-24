@@ -6,6 +6,7 @@ import {
   type AgentLinkConnection,
   AgentLinkError,
   AgentLinkParties,
+  type AgentLinkPhoneCode,
   type AgentLinkState,
   AuthSessionId,
 } from "@t3tools/contracts";
@@ -27,13 +28,16 @@ import * as Semaphore from "effect/Semaphore";
 import { type HttpClient, HttpRouter, type HttpServer, HttpServerRequest } from "effect/http";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import type * as PairingGrantStore from "../auth/PairingGrantStore.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import { agentLinkUrlConfig } from "../cloud/publicConfig.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import type * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import type * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ServerActivation from "../serverActivation.ts";
 import * as AgentLinkGate from "./AgentLinkGate.ts";
+import * as AgentLinkPhones from "./AgentLinkPhones.ts";
 import * as agentService from "./agentService.ts";
 
 /**
@@ -51,6 +55,8 @@ export class AgentLink extends Context.Service<
     /** Connects this computer instead of whatever it was connected to. */
     readonly connect: (code: string) => Effect.Effect<AgentLinkState, AgentLinkError>;
     readonly disconnect: Effect.Effect<AgentLinkState, AgentLinkError>;
+    /** Pairs one phone with this computer, to approve there what the agent's tasks ask for. */
+    readonly newPhoneCode: Effect.Effect<AgentLinkPhoneCode, AgentLinkError>;
   }
 >()("t3/agentLink/AgentLink") {}
 
@@ -65,6 +71,8 @@ const STABLE = Duration.minutes(1);
 const SavedLink = Schema.Struct({
   serviceUrl: Schema.String,
   ...AgentLinkParties.fields,
+  /** What the service's pages call this computer. */
+  computerId: Schema.String,
   /** What the service knows this computer by. */
   secret: Schema.String,
   /** The agent's session here. */
@@ -85,8 +93,13 @@ const storageError = (cause: unknown) =>
 
 /** What the calls in both directions need. */
 type Outside =
+  | EnvironmentAuth.EnvironmentAuth
   | HttpClient.HttpClient
   | HttpServer.HttpServer
+  | PairingGrantStore.PairingGrantStore
+  | SecretRequests.SecretRequests
+  | SecureRandom.SecureRandom
+  | SessionStore.SessionStore
   | ThreadManagement.ThreadManagementService;
 
 const make = Effect.gen(function* () {
@@ -126,8 +139,11 @@ const make = Effect.gen(function* () {
   );
 
   /** Takes away what the agent had here, and tells its service, which may be out of reach. */
-  const end = Effect.fn("AgentLink.end")(function* (link: SavedLink) {
+  const end = Effect.fn("AgentLink.end")(function* (
+    link: Pick<SavedLink, "serviceUrl" | "secret" | "sessionId">,
+  ) {
     yield* auth.revokeSession(link.sessionId).pipe(Effect.ignore({ log: true }));
+    yield* AgentLinkPhones.end(link.sessionId).pipe(Effect.ignore({ log: true }));
     yield* agentService.leave(link.serviceUrl, link.secret).pipe(Effect.ignore({ log: true }));
   });
 
@@ -145,7 +161,9 @@ const make = Effect.gen(function* () {
 
   /** Returns when the user, or a month without any use, ended the agent's session here. */
   const stayConnected = Effect.fn("AgentLink.stayConnected")(function* (link: SavedLink) {
-    const answer = yield* HttpRouter.toHttpEffect(AgentLinkGate.layer);
+    const answer = yield* HttpRouter.toHttpEffect(
+      Layer.merge(AgentLinkGate.layer, AgentLinkPhones.layer),
+    );
     const handler = yield* NodeHttpServer.makeHandler(answer, { scope: yield* Effect.scope }).pipe(
       Effect.provideService(AgentLinkGate.LinkedAgent, link),
     );
@@ -230,16 +248,23 @@ const make = Effect.gen(function* () {
       })
       .pipe(Effect.mapError(storageError));
     const { sessionId, token } = session;
-    const link: SavedLink = { serviceUrl: url, ...parties, secret, sessionId, token };
-    yield* agentService.join(url, { secret, code, name: label.slice(0, 200) }).pipe(
-      Effect.andThen(encodeSaved(link).pipe(Effect.orDie)),
-      Effect.flatMap((saved) =>
-        secrets
-          .set(SECRET_NAME, new TextEncoder().encode(saved))
-          .pipe(Effect.mapError(storageError)),
-      ),
-      Effect.tapError(() => end(link)),
-    );
+    const link = yield* Effect.gen(function* () {
+      const name = label.slice(0, 200);
+      const computerId = yield* agentService.join(url, { secret, code, name });
+      const joined: SavedLink = {
+        serviceUrl: url,
+        ...parties,
+        computerId,
+        secret,
+        sessionId,
+        token,
+      };
+      const saved = yield* encodeSaved(joined).pipe(Effect.orDie);
+      yield* secrets
+        .set(SECRET_NAME, new TextEncoder().encode(saved))
+        .pipe(Effect.mapError(storageError));
+      return joined;
+    }).pipe(Effect.tapError(() => end({ serviceUrl: url, secret, sessionId })));
     const previous = yield* Ref.get(current);
     yield* follow(link);
     if (previous !== undefined) yield* end(previous.link);
@@ -254,6 +279,21 @@ const make = Effect.gen(function* () {
     }
     return yield* state;
   }).pipe(change, Effect.withSpan("AgentLink.disconnect"));
+
+  const newPhoneCode = Effect.gen(function* () {
+    const now = yield* Ref.get(current);
+    if (now === undefined) {
+      return yield* new AgentLinkError({
+        reason: "not_connected",
+        message: "This computer is not connected to your agent.",
+      });
+    }
+    const { serviceUrl: url, computerId } = now.link;
+    const { credential: code, expiresAt } = yield* AgentLinkPhones.newCode(now.link).pipe(
+      Effect.mapError(storageError),
+    );
+    return { url: `${url}/computers/${computerId}/phones?code=${code}`, code, expiresAt };
+  }).pipe(change, Effect.withSpan("AgentLink.newPhoneCode"));
 
   const restore = Effect.gen(function* () {
     const saved = yield* secrets.get(SECRET_NAME);
@@ -274,6 +314,7 @@ const make = Effect.gen(function* () {
     }, Effect.provideContext(context)),
     connect,
     disconnect,
+    newPhoneCode,
   });
 });
 

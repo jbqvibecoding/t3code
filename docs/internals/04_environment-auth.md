@@ -61,6 +61,12 @@ model.
   picks its own modes, so only a caller at the broadest mode a thread may run in here (full access,
   or an administrator's ceiling below it) can start or change runs, change what workflows store, or
   read webhook paths. Narrower callers can still read runs.
+- **Phones of an [agent link](./05_remote.md#agent-link) hold a session without scopes.** It comes
+  from a pairing link that a person made at this computer, its subject names the link, and only the
+  link's phone routes ([AgentLinkPhones](../../apps/server/src/agentLink/AgentLinkPhones.ts)) take
+  it. A phone's pages come from the agent's service, which passes the phone's token on with each
+  request. This server verifies the token and checks the answer each time, so the service cannot
+  approve anything without a phone, and keeps nothing that could.
 - **A project's worktree layout commands run only as a person approved them.** The commands come
   from the project folder's `t3.json` and run as the server's OS user, so each runs only after a
   client session holding `terminal:operate` approved its exact text for that project.

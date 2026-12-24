@@ -34,9 +34,24 @@ export const AgentLinkCodeInput = Schema.Struct({
 });
 export type AgentLinkCodeInput = typeof AgentLinkCodeInput.Type;
 
+/**
+ * Pairs one phone, once. Whoever holds the phone can then approve what the agent's tasks ask for,
+ * so this is only ever shown at the computer.
+ */
+export const AgentLinkPhoneCode = Schema.Struct({
+  /** The page of the agent's service that takes the code, with the code in it. */
+  url: Schema.String,
+  /** For typing it there instead. */
+  code: Schema.String,
+  expiresAt: Schema.DateTimeUtc,
+});
+export type AgentLinkPhoneCode = typeof AgentLinkPhoneCode.Type;
+
 export const AgentLinkErrorReason = Schema.Literals([
   /** This build belongs to no agent. */
   "unavailable",
+  /** It belongs to one, but this computer is not connected to it. */
+  "not_connected",
   /** Wrong, used or too old. */
   "code_unknown",
   "unreachable",

@@ -12,6 +12,7 @@ import { ServiceError } from "./computers.ts";
 import { linkApi } from "./linkApi.ts";
 import { linkPages, type LinkPagesOptions } from "./linkPages.ts";
 import { languageOf, pageHeaders } from "./pageFrame.ts";
+import { phonePages } from "./phonePages.ts";
 import {
   connectedPage,
   connectPage,
@@ -87,6 +88,7 @@ export function httpApi(options: HttpApiOptions): Hono {
   serveAgent(app, options);
   app.route("/", linkApi(options));
   app.route("/", linkPages(options));
+  app.route("/", phonePages(options));
   serveSignIns(app, options);
   app.notFound((context) =>
     context.json(problem("not_found", "There is nothing at this address."), 404),
@@ -161,7 +163,8 @@ function serveAgent(app: Hono, { computers, apiKey }: HttpApiOptions): void {
 function serveSignIns(app: Hono, options: HttpApiOptions): void {
   const { computers, agentName, publicUrl, onError } = options;
   const pages = app.basePath("/connect/:computerId");
-  pages.use(pageHeaders, async (context, next) => {
+  // The user's form leads on to a page of T3 Code, wherever that is.
+  pages.use(pageHeaders("*"), async (context, next) => {
     if (computers.record(context.req.param("computerId")) === undefined) {
       return context.html(deadLinkPage(languageOf(context), agentName), 404);
     }

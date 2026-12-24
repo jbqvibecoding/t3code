@@ -30,7 +30,7 @@ const readable = (code: string) => code.replaceAll(/(.{4})(?=.)/g, "$1-");
 /** The pages behind the link that the agent sends a user who wants to connect a computer. */
 export function linkPages({ computers, agentName, publicUrl }: LinkPagesOptions): Hono {
   const app = new Hono().basePath(PATH);
-  app.use(pageHeaders);
+  app.use(pageHeaders("'self'"));
   const address = `${publicUrl.replace(/^https:\/\//, "")}${PATH}`;
 
   app.get("/", (context) => {

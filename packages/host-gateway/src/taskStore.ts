@@ -18,6 +18,12 @@ export type WaitingOn =
       readonly request: string;
     }
   | {
+      /** A password or key. It never comes this way: only the user can give it, on `Task.link`. */
+      readonly kind: "secret";
+      readonly key: string;
+      readonly request: string;
+    }
+  | {
       readonly kind: "answer";
       /** What `TaskTracker.answer` takes. */
       readonly key: string;

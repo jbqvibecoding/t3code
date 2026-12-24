@@ -7,6 +7,7 @@ import {
   EventId,
   type ModelSelection,
   type OrchestrationV2AppThread,
+  type OrchestrationV2LinkOrigin,
   type OrchestrationV2ProviderCapabilities,
   type OrchestrationV2ProviderSession,
   type OrchestrationV2ProviderThread,
@@ -306,6 +307,7 @@ function makeThreadCreatedEvent(input: {
   readonly now: DateTime.Utc;
   readonly projectId?: ProjectId;
   readonly delegatedBy?: ThreadId;
+  readonly linkOrigin?: OrchestrationV2LinkOrigin | undefined;
   readonly toolOverrides?: ThreadToolOverrides;
 }) {
   return Effect.gen(function* () {
@@ -347,6 +349,7 @@ function makeThreadCreatedEvent(input: {
       settledAt: null,
       lastVisitedAt: null,
       deletedAt: null,
+      linkOrigin: input.linkOrigin,
       ...(input.toolOverrides === undefined ? {} : { toolOverrides: input.toolOverrides }),
     };
     return {
@@ -886,6 +889,7 @@ function runBrowserAccessScenario(input: {
   readonly createThread?: boolean;
   readonly projectExists?: boolean;
   readonly delegatedBy?: ThreadId;
+  readonly linkOrigin?: OrchestrationV2LinkOrigin;
   readonly toolOverrides?: ThreadToolOverrides;
   readonly settingsUnreadable?: boolean;
   readonly settingsReadsBeforeFailure?: number;
@@ -922,6 +926,7 @@ function runBrowserAccessScenario(input: {
               now,
               projectId,
               ...(input.delegatedBy === undefined ? {} : { delegatedBy: input.delegatedBy }),
+              linkOrigin: input.linkOrigin,
               ...(input.toolOverrides === undefined ? {} : { toolOverrides: input.toolOverrides }),
             }),
           ],
@@ -1696,6 +1701,26 @@ it.effect("ProviderSessionManagerV2 honors a project browser-access opt-out", ()
     });
     assert.isDefined(captured);
     assert.equal(captured?.browserToolsAvailable, false);
+  }),
+);
+
+it.effect("ProviderSessionManagerV2 has agents ask for all they do over a limited link", () =>
+  Effect.gen(function* () {
+    const access = { enableAgentBrowserAccess: true, projectOverride: true };
+    const link = { sessionId: "session-link", label: "Agent" };
+    const own = yield* runBrowserAccessScenario(access);
+    const supervised = yield* runBrowserAccessScenario({
+      ...access,
+      linkOrigin: { ...link, access: "approval-required" },
+    });
+    const full = yield* runBrowserAccessScenario({
+      ...access,
+      linkOrigin: { ...link, access: "full-access" },
+    });
+    assert.deepEqual(
+      [own, supervised, full].map((session) => session?.mustAsk),
+      [false, true, false],
+    );
   }),
 );
 

@@ -2,7 +2,7 @@
 import type * as NodeStream from "node:stream";
 
 import * as NodeWS from "@effect/platform-node/NodeWS";
-import { AgentLinkError, AgentLinkParties } from "@t3tools/contracts";
+import { AgentLinkError, AgentLinkParties, TrimmedNonEmptyString } from "@t3tools/contracts";
 import {
   AGENT_LINK_MAX_FRAME_BYTES,
   AGENT_LINK_PROTOCOL,
@@ -10,6 +10,7 @@ import {
 } from "@t3tools/host-gateway/agentLinkStreams";
 import * as Effect from "effect/Effect";
 import * as Schedule from "effect/Schedule";
+import * as Schema from "effect/Schema";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 const PATH = "/agent-link/v1";
@@ -37,6 +38,12 @@ const ask = Effect.fnUntraced(function* (request: HttpClientRequest.HttpClientRe
   return response;
 });
 
+const readJson = <Type>(schema: Schema.ConstraintDecoder<Type>) => {
+  const read = HttpClientResponse.schemaBodyJson(schema);
+  return (response: HttpClientResponse.HttpClientResponse) =>
+    read(response).pipe(Effect.timeout(TIMEOUT), Effect.mapError(unreachable));
+};
+
 /** Whose agent a code belongs to. Does not use the code up. */
 export const lookUp = Effect.fn("agentService.lookUp")(function* (
   serviceUrl: string,
@@ -47,32 +54,33 @@ export const lookUp = Effect.fn("agentService.lookUp")(function* (
       HttpClientRequest.bodyJsonUnsafe({ code }),
     ),
   );
-  return yield* HttpClientResponse.schemaBodyJson(AgentLinkParties)(response).pipe(
-    Effect.timeout(TIMEOUT),
-    Effect.mapError(unreachable),
-  );
+  return yield* readJson(AgentLinkParties)(response);
 });
+
+const Joined = Schema.Struct({ computerId: TrimmedNonEmptyString });
 
 /**
  * Uses a code up: from then on the service knows this computer by `secret`. It may be asked again
- * with the same one, since its answer can get lost.
+ * with the same one, since its answer can get lost. Returns what its pages call this computer.
  */
 export const join = Effect.fn("agentService.join")(function* (
   serviceUrl: string,
   input: { readonly secret: string; readonly code: string; readonly name: string },
 ) {
-  yield* ask(
+  const { computerId } = yield* ask(
     HttpClientRequest.put(`${serviceUrl}${PATH}/computer`).pipe(
       HttpClientRequest.bearerToken(input.secret),
       HttpClientRequest.bodyJsonUnsafe({ code: input.code, name: input.name }),
     ),
   ).pipe(
+    Effect.flatMap(readJson(Joined)),
     Effect.retry({
       times: 2,
       schedule: Schedule.exponential("1 second"),
       while: (error) => error.reason === "unreachable",
     }),
   );
+  return computerId;
 });
 
 /** Makes the service forget this computer, and tell the agent so. */

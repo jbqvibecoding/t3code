@@ -61,6 +61,15 @@ supervised mode, listed and revoked in Sharing & access.
   threads, and [`AgentLinkTools`](../../apps/server/src/agentLink/AgentLinkTools.ts) takes most of
   T3 Code's own tools away from the threads that the agent starts: Claude may call those without
   asking anyone, so a task could otherwise read everything back by just asking for it.
+- **Whatever a provider does without asking is off.** `mustAsk` in the provider session marks a
+  thread that came over a limited link. Codex then cannot open pictures with `view_image` or type
+  into a program that somebody approved. Claude loses its background subagents, which outlive the
+  turn: nobody is asked for them, and all their requests are denied. A provider that gains such a
+  feature needs the same decision.
+- **A phone shows all of a request, or can only decline it.** An approval's own words can be a
+  summary: Claude puts 400 characters of a tool's arguments in them, and Codex none.
+  [`waitingRequests`](../../apps/server/src/agentLink/waitingRequests.ts) therefore shows the tool
+  call itself, and offers no approval unless it finds exactly the one that is asked about.
 
 ## Hosted web is a client
 

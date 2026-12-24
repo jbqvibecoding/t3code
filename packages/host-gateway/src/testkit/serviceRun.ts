@@ -179,11 +179,15 @@ class ServiceRun implements AsyncDisposable {
 }
 
 /**
- * The service and its agent, and a host that is not booted yet. Cleans up through the context,
- * because a test that times out never leaves its `await using`.
+ * The service and its agent, and a host that is not booted yet, with `agents` as `T3Host.create`
+ * takes them. Cleans up through the context, because a test that times out never leaves its
+ * `await using`.
  */
-export async function startService({ onTestFinished }: TestContext) {
-  const host = await T3Host.create();
+export async function startService(
+  { onTestFinished }: TestContext,
+  agents?: Readonly<Record<string, string>>,
+) {
+  const host = await T3Host.create(agents);
   onTestFinished(() => host[Symbol.asyncDispose]());
   const agent = await TestAgent.start();
   onTestFinished(() => agent[Symbol.asyncDispose]());

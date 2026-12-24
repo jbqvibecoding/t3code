@@ -4,6 +4,7 @@ import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   CommandId,
   isOrchestrationV2WorkActive,
+  linkOriginIsFenced,
   ModelSelection,
   type OrchestrationV2AppThread,
   OrchestrationV2DomainEvent,
@@ -782,9 +783,10 @@ export const layerWithOptions = (
             if (Option.getOrElse(backgroundWait, () => false)) {
               capabilities.add("background-wait");
             }
-            const subagent = yield* projectionStore.getThread(threadId).pipe(
-              Effect.map((thread) => thread.lineage.relationshipToParent === "subagent"),
-              Effect.orElseSucceed(() => false),
+            const thread = yield* projectionStore.getThread(threadId).pipe(Effect.option);
+            const subagent = Option.exists(
+              thread,
+              ({ lineage }) => lineage.relationshipToParent === "subagent",
             );
             const existing = yield* mcpSessions.read(threadId);
             if (existing !== undefined) {
@@ -858,6 +860,11 @@ export const layerWithOptions = (
             });
             yield* mcpSessions.set({
               ...credential.config,
+              mustAsk: Option.match(thread, {
+                onNone: () => true,
+                onSome: ({ linkOrigin }) =>
+                  linkOrigin !== undefined && linkOriginIsFenced(linkOrigin),
+              }),
               ...gatewaySignInRequiredFor(threadId),
               tools: yield* routeThroughGateway(
                 threadId,

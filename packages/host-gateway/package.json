@@ -6,7 +6,8 @@
   },
   "type": "module",
   "exports": {
-    "./agentLinkStreams": "./src/agentLinkStreams.ts"
+    "./agentLinkStreams": "./src/agentLinkStreams.ts",
+    "./phoneApi": "./src/phoneApi.ts"
   },
   "scripts": {
     "build": "vp pack",
