@@ -37,7 +37,9 @@
 1. 改好 `brand.json`，推送。这个文件夹有改动就会自动开始。
 2. 第一次用时如果没有开始，到仓库的 **Actions** 页面点一次启用，再推送一次。
 3. 每个安装包打好后，会装到一台真的 Mac、Windows、Linux 上，像用户那样走一遍：连接、手机批准、取回文件、关窗口后继续干活、退出。每一步都有截图。
-4. 都通过后，在 **Actions → Brand installers → 最新一次** 的最下面下载 `downloads`。
+4. 都通过后，在 **Actions → Brand installers → 最新一次** 的最下面下载 `downloads`。文件保留 30 天。
+
+GitHub 的 Mac 机器有时不够用：排队 15 分钟还没轮到，那一步会变成 cancelled。点 **Re-run jobs → Re-run failed jobs** 再来一次就行。
 
 公开仓库用 GitHub 的机器不花钱。私有仓库按分钟收费，Mac 的机器最贵。
 
