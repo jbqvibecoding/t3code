@@ -1,4 +1,103 @@
 {
+  "b2b08aa3ac99d43c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Telefon kann genehmigen."],
+        "other": [["count"], " Telefone können genehmigen."]
+      }
+    ]
+  ],
+  "49c1911c164971da": "Telefon hinzufügen",
+  "6d51dcb4dae6563c": "Weiteres Telefon hinzufügen",
+  "593a152bfb31f1e6": "Code zum Scannen mit deinem Telefon",
+  "f1e952d32b25914a": "Dieser Code ist zu alt.",
+  "c99799f32637c7c3": "Neuer Code",
+  "1419d3eb4f9eeab6": "Scanne das mit der App auf deinem Telefon, in der du mit deinem Agenten chattest.",
+  "5c851054881d9af3": "Der Link zum Genehmigen öffnet sich in dieser App. Wenn du Links auch im Browser deines Telefons öffnest, füge auch den Browser hinzu.",
+  "47563456411dd861": "Der Code funktioniert einmal, innerhalb von 10 Minuten.",
+  "37d1abbab9ee1b01": "Code aus dem Chat",
+  "b7f3c003eea8fe03": ["Konto: ", ["account"]],
+  "8eb7067236dd1732": [
+    ["agent"],
+    " kennt diesen Computer nicht mehr. Bitte im Chat um einen neuen Link."
+  ],
+  "f4aa2d07b023d680": [
+    "Diese App ist zu alt für ",
+    ["agent"],
+    ". Aktualisiere sie, um dich wieder zu verbinden."
+  ],
+  "8e12310c2a0759f0": "Verbunden",
+  "372a392dddde0e55": "Verbinde…",
+  "37395c7edf60414a": "Verbinde deinen Agenten.",
+  "8992e8c057bf3b13": "Richte dann Claude Code und dein Telefon ein.",
+  "05dd000b5edd3fe8": "Verbunden.",
+  "be4bc197309a0148": "Richte jetzt Claude Code oder Codex ein.",
+  "08f311069a5123b7": "Fast fertig.",
+  "3889d5bd8b2d8832": "Füge jetzt das Telefon hinzu, mit dem du genehmigst.",
+  "eeaeb713a8dcf4bd": "Gib deinem Agenten jetzt im Chat eine Aufgabe.",
+  "d085b4a6da53a02d": "Verbinden",
+  "6e603095769f2c79": "Installieren",
+  "cecaf4d34cfd351a": "Telefon",
+  "b7a7794011c1b5e7": "Fertig",
+  "2ba6c86422dd8edc": "Du kannst dieses Fenster schließen: Die App bleibt im Hintergrund an, damit dein Agent diesen Computer erreicht, und öffnet sich von selbst, wenn du dich anmeldest. Beides kannst du in den Einstellungen ausschalten.",
+  "ec72dc04d16b1925": "Du kannst dieses Fenster schließen: Die App bleibt im Hintergrund an, damit dein Agent diesen Computer erreicht. Das kannst du in den Einstellungen ausschalten.",
+  "c165c2dfe1f83d3b": "Bitte deinen Agenten im Chat, diesen Computer zu verbinden. Öffne dann den Link, den er schickt, auf diesem Computer oder gib den Code hier ein.",
+  "ee751c942797f8f5": "Claude Code oder Codex erledigt die Arbeit auf diesem Computer, mit deinem eigenen Konto. Eines davon reicht.",
+  "ac3bca327708e753": "Claude Code oder Codex, sobald dieser Computer verbunden ist",
+  "e8374159ea187daf": "Bevor auf diesem Computer etwas geändert wird, bekommst du im Chat einen Link, um es zu genehmigen. Das geht nur mit einem Telefon, das du hier hinzufügst.",
+  "f4e317571a46f467": "Das Telefon, mit dem du genehmigst, sobald Claude Code oder Codex bereit ist",
+  "63149cf34610405d": "Später einrichten",
+  "5f2b1a43d7e623ae": ["Diesen Computer mit ", ["agent"], " verbinden?"],
+  "59dfa7a7f4b4e2f4": ["Nach dem Verbinden gilt: ", ["agent"], " …"],
+  "0a67c05f561836c6": [
+    "Das ersetzt die Verbindung mit dem Konto ",
+    ["account"],
+    ". Telefone müssen neu hinzugefügt werden."
+  ],
+  "4901291b24800d7b": "Verbinden",
+  "38e33edf3d3c57d9": "Verbindet mit diesem Konto",
+  "a8d6ff5e42df4e79": "Brich hier ab, wenn es nicht deins ist.",
+  "0b1e27b74793246a": "kann auf diesem Computer Aufgaben starten, ergänzen und stoppen, aber nur die eigenen.",
+  "d87088de417106ff": "kann hier nichts ohne deine Genehmigung ändern und sie auch nicht selbst erteilen.",
+  "63f06751234bbf6a": "sieht deine eigenen Unterhaltungen und Einstellungen in dieser App nicht.",
+  "00a5d2c1fdaedd15": "Diese App gehört zu keinem Agenten.",
+  "e36004b454030900": "Dieser Computer ist nicht mit deinem Agenten verbunden.",
+  "3c305edd56ba776b": "Dieser Code ist falsch eingegeben, älter als 24 Stunden oder wurde schon benutzt. Bitte deinen Agenten um einen neuen Link.",
+  "a6b754edbee39dd1": "Dein Agent hat nicht geantwortet. Prüfe deine Internetverbindung und versuche es noch einmal.",
+  "52987270457add54": "Dieser Computer konnte die Verbindung nicht speichern. Prüfe, ob sein Speicher voll ist.",
+  "97f0c6c11ed31f41": "Verbindung mit deinem Agenten nicht möglich",
+  "a575ef0ecc70bdb2": "Codex braucht hier einen OpenAI-API-Schlüssel, weil diese App noch kein ChatGPT-Konto verwenden kann. Wenn Codex auf diesem Computer schon angemeldet ist, ersetzt der Schlüssel diese Anmeldung.",
+  "ed43484613789db4": "Dein Agent",
+  "61fda1da6c912ace": [
+    "Verbindung mit ",
+    ["agent"],
+    " trennen?\nDieser Computer ist dann nicht mehr erreichbar, und die hinzugefügten Telefone können nichts mehr genehmigen. Schon gestartete Aufgaben bleiben hier."
+  ],
+  "58979931ce1c56a1": "Dein System hat das nicht erlaubt",
+  "42901dcf8314202e": "Erlaube es unter den Anmeldeobjekten in den Einstellungen deines Systems.",
+  "4a6603fb9114054e": "Wenn das Fenster geschlossen ist",
+  "e2e0aaba15e60b5a": "Die App bleibt nach dem Schließen des Fensters an, damit dein Agent diesen Computer weiter erreicht. Zum Beenden nutze ihr Symbol neben der Uhr.",
+  "a9c8836ff5c4fb4e": "Im Hintergrund anbleiben",
+  "b25c49fbb03d7928": "Die App öffnet sich von selbst im Hintergrund, wenn du dich an diesem Computer anmeldest.",
+  "9e3f8dedb4bf2781": "Bei der Anmeldung öffnen",
+  "a4adf78b7f1aa5c3": "Einrichtung",
+  "7efa8c443e578007": [
+    "Bevor auf diesem Computer etwas geändert wird, bekommst du im Chat einen Link, um es zu genehmigen. Das geht nur mit einem Telefon, das du hier hinzufügst. Entfernen kannst du ein Telefon unter ",
+    {
+      "t": "InlineButton",
+      "i": 1,
+      "c": "Freigabe & Zugriff"
+    },
+    "."
+  ],
+  "caf3534d09e7ba34": "Trennen",
+  "d01384ae1f41f7e7": "verbinden trennen Code Konto Status",
+  "a79ca14dd6bd68fe": "Telefone, die genehmigen können",
+  "1de9c57925c725e5": "hinzufügen koppeln Handy Smartphone scannen QR-Code Genehmigung Berechtigung",
+  "4ce401bc7011cdb7": "Fenster schließen Tray beenden weiterlaufen",
+  "1eb275e6b17f23fd": "Start Anmeldung Autostart hochfahren",
   "58340a699c9ec941": "Nebenchat",
   "80b5e637e4e2b99b": "Kommentare müssen an einer Zeile innerhalb des Diffs verankert sein.",
   "ee478f4526b4ca8f": "Thread",
@@ -16006,7 +16105,16 @@
   "e05df18a60c4310e": "Gemeinsame Richtlinie",
   "1a242d5421628927": "Steuert, ob Hintergrundarbeit laufen darf, nachdem ein abonniertes Intervall ausgelöst wurde.",
   "77fdf9a4e5c0285d": "Status der Remote-Branches im Hintergrund aktualisieren.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "Sekunde", "other": "Sekunden" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Sekunde",
+        "other": "Sekunden"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervall für Anbieterzustand",
   "bae66b38e31db722": "Verfügbarkeit, Versionen und Anmeldestatus der Anbieter aktualisieren. Aktualisierungen des Modellkatalogs folgen den Update-Prüfungen der Anbieter.",
   "4105164e21ea3baf": "Energiemonitor des Hosts",

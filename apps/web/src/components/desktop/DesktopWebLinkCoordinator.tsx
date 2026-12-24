@@ -8,7 +8,11 @@ import {
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { promptLinkAppPath } from "@t3tools/shared/promptLinks";
-import { readPairingAppLink, resolveRemotePairingTarget } from "@t3tools/shared/remote";
+import {
+  readAgentLinkAppLink,
+  readPairingAppLink,
+  resolveRemotePairingTarget,
+} from "@t3tools/shared/remote";
 import { useRouter } from "@tanstack/react-router";
 import * as Effect from "effect/Effect";
 import { AtomRegistry } from "effect/reactivity";
@@ -29,6 +33,7 @@ import { useOpenChangeRequestLink } from "../../lib/openPullRequestLink";
 import { selectActiveRightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { resolveThreadRouteTarget } from "../../threadRoutes";
+import { agentLinkEnvironment } from "../../state/agentLink";
 import { assetEnvironment } from "../../state/assets";
 import { readProject, readThreadShell } from "../../state/entities";
 import { useEnvironmentHttpBaseUrl, usePrimaryEnvironment } from "../../state/environments";
@@ -36,6 +41,9 @@ import { previewEnvironment } from "../../state/preview";
 import { allReachableShellsLiveAtom } from "../../state/shell";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
+import { type AgentInvitation, ConnectAgentDialog } from "../agentLink/ConnectAgentDialog";
+import { agentLinkErrorText } from "../agentLink/useAgentLinkCommand";
+import { DialogWindow } from "../DialogWindow";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 
 /** A link handed over by the OS is a plain click: nothing about it asks for the browser. */
@@ -96,6 +104,9 @@ export function DesktopWebLinkCoordinator() {
     refresh: true,
   });
   const connectPairingEnvironment = useAtomCommand(connectPairing, { reportFailure: false });
+  const lookUpAgentCode = useAtomCommand(agentLinkEnvironment.lookUp, { reportFailure: false });
+  const [agentInvitation, setAgentInvitation] = useState<AgentInvitation | null>(null);
+  const connectedAgentCodesRef = useRef(new Set<string>());
   const httpBaseUrl = useEnvironmentHttpBaseUrl(primaryEnvironment?.environmentId ?? null);
   const queueRef = useRef(Promise.resolve());
   const pairedUrlsRef = useRef(new Set<string>());
@@ -149,6 +160,34 @@ export function DesktopWebLinkCoordinator() {
       title: gt`Backend added`,
       description: gt`The environment is saved and will reconnect on app startup.`,
     });
+  };
+
+  const showAgent = () => {
+    // The guide shows it too, and goes on from there.
+    if (router.state.location.pathname === "/welcome") return;
+    void router.navigate({ to: "/settings/agent" });
+  };
+
+  // Any page can open this link too, so a dialog names the account before the code is spent.
+  const connectAgentFromLink = async (code: string) => {
+    if (connectedAgentCodesRef.current.has(code)) {
+      showAgent();
+      return;
+    }
+    if (primaryEnvironment === null) return;
+    const { environmentId } = primaryEnvironment;
+    const result = await lookUpAgentCode({ environmentId, input: { code } });
+    if (result._tag === "Success") {
+      setAgentInvitation({ code, ...result.value });
+    } else if (!isAtomCommandInterrupted(result)) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Could not connect to your agent`,
+          description: agentLinkErrorText(squashAtomCommandFailure(result), m),
+        }),
+      );
+    }
   };
 
   const startThread = async (
@@ -221,6 +260,11 @@ export function DesktopWebLinkCoordinator() {
       await pairFromLink(pairingUrl);
       return;
     }
+    const agentCode = readAgentLinkAppLink(url);
+    if (agentCode !== null) {
+      await connectAgentFromLink(agentCode);
+      return;
+    }
     const appPath = promptLinkAppPath(url);
     if (appPath !== null) {
       // router.navigate would reserialize the prompt query before history keeps it.
@@ -279,5 +323,21 @@ export function DesktopWebLinkCoordinator() {
     };
   }, [ready, webLinks]);
 
-  return null;
+  if (agentInvitation === null || primaryEnvironment === null) return null;
+  const { code } = agentInvitation;
+  return (
+    <DialogWindow onWindowClosed={() => setAgentInvitation(null)}>
+      {/* A new dialog for each code: a click meant for one account cannot connect another. */}
+      <ConnectAgentDialog
+        key={code}
+        environmentId={primaryEnvironment.environmentId}
+        invitation={agentInvitation}
+        onConnected={() => {
+          connectedAgentCodesRef.current.add(code);
+          showAgent();
+        }}
+        onClosed={() => setAgentInvitation(null)}
+      />
+    </DialogWindow>
+  );
 }

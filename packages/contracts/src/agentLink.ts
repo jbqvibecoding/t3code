@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { NonNegativeInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 /** The agent that hands a computer its work, and whose account there. Its user checks both. */
 export const AgentLinkParties = Schema.Struct({
@@ -20,10 +20,13 @@ export const AgentLinkConnection = Schema.Literals([
 export type AgentLinkConnection = typeof AgentLinkConnection.Type;
 
 export const AgentLinkState = Schema.Struct({
-  /** False when this build belongs to no agent, and so has nothing to connect to. */
-  available: Schema.Boolean,
   link: Schema.NullOr(
-    Schema.Struct({ ...AgentLinkParties.fields, connection: AgentLinkConnection }),
+    Schema.Struct({
+      ...AgentLinkParties.fields,
+      connection: AgentLinkConnection,
+      /** How many phones can approve what the agent's tasks ask for. */
+      phones: NonNegativeInt,
+    }),
   ),
 });
 export type AgentLinkState = typeof AgentLinkState.Type;

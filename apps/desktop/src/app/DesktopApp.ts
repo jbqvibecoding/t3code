@@ -16,6 +16,7 @@ import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
 import { installDesktopIpcHandlers } from "../ipc/DesktopIpcHandlers.ts";
 import * as DesktopAppActivation from "./DesktopAppActivation.ts";
 import * as DesktopAppIdentity from "./DesktopAppIdentity.ts";
+import * as DesktopBackground from "./DesktopBackground.ts";
 import * as DesktopClerk from "./DesktopClerk.ts";
 import * as DesktopCustomFrontend from "./DesktopCustomFrontend.ts";
 import * as DesktopCliShim from "./DesktopCliShim.ts";
@@ -359,7 +360,8 @@ const bootstrap = Effect.fn("desktop.bootstrap")(function* (backendStarted: bool
   if (
     !environment.isDevelopment &&
     Option.isSome(config) &&
-    Option.isNone(config.value.preflightFailure)
+    Option.isNone(config.value.preflightFailure) &&
+    !(yield* Ref.get(state.windowHeldBack))
   ) {
     yield* desktopWindow.ensureMain;
   }
@@ -439,6 +441,7 @@ const startup = Effect.gen(function* () {
   yield* appIdentity.configure;
   // Sets canInstallUpdates, which the backend bootstrap payload reads.
   yield* updates.configure;
+  yield* (yield* DesktopBackground.DesktopBackground).start;
   yield* DesktopRemoteUpdates.listen;
   yield* DesktopStartupRecovery.listen;
   // Resolve the saved frontend alongside the backend so the first window usually loads it.

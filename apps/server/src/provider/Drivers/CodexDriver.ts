@@ -73,6 +73,11 @@ import {
 } from "./CodexHomeLayout.ts";
 import { makeManagedCodexProvider } from "./CodexManagedProvider.ts";
 import { makeCodexCliAuth } from "../CodexCliAuth.ts";
+import {
+  codexTakesOnlyApiKeys,
+  refuseSignedOutSessions,
+  withoutChatGptAccount,
+} from "../codexApiKeyOnly.ts";
 import { codexUsageReader } from "./codexUsage.ts";
 import * as CodexInstallation from "../CodexInstallation.ts";
 import * as CodexManagedTokenBroker from "../CodexManagedTokenBroker.ts";
@@ -183,6 +188,14 @@ export const CodexDriver: ProviderDriver<
     enabled,
     config,
   }) {
+    const apiKeysOnly = yield* codexTakesOnlyApiKeys;
+    if (config.setupMode === "managed" && apiKeysOnly)
+      return yield* new ProviderDriverError({
+        driver: DRIVER_KIND,
+        instanceId,
+        detail:
+          "This app can't use a ChatGPT account yet. Add Codex with an OpenAI API key instead.",
+      });
     if (config.setupMode === "managed")
       return yield* makeManagedCodexProvider({
         instanceId,
@@ -221,7 +234,7 @@ export const CodexDriver: ProviderDriver<
       continuationGroupKey: continuationIdentity.continuationKey,
     });
     const stampIdentity: typeof stampInstance = (draft) => ({
-      ...stampInstance(draft),
+      ...stampInstance(apiKeysOnly ? withoutChatGptAccount(draft) : draft),
       // The vendor installer puts `codex` on PATH, so it cannot fill a custom binary path.
       setup: {
         canAuthenticate: true,
@@ -360,6 +373,7 @@ export const CodexDriver: ProviderDriver<
     const accountKey = homeLayout.effectiveHomePath ?? homeLayout.sharedHomePath;
     const auth = yield* makeCodexCliAuth({
       instanceId,
+      apiKeysOnly,
       credentialKey: `codex:${accountKey}`,
       launch: {
         binaryPath: effectiveConfig.binaryPath,
@@ -513,7 +527,7 @@ export const CodexDriver: ProviderDriver<
       snapshot,
       snapshotForCwd,
       consumeResetCredit,
-      auth,
+      auth: apiKeysOnly ? refuseSignedOutSessions(auth, snapshot) : auth,
       orchestrationAdapter,
       textGeneration,
       investigatesCheckout: true,

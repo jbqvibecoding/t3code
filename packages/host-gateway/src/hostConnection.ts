@@ -128,6 +128,8 @@ export interface HostConnectionOptions {
 const EVENTS = ["thread.run_settled", "thread.needs_input", "thread.input_resolved"];
 /** A computer that just went to sleep answers nothing. */
 const CALL_TIMEOUT_MS = 20_000;
+/** Before it lists its agents, the Host checks each that is not signed in, for up to 25 seconds. */
+const AGENTS_TIMEOUT_MS = 40_000;
 const TEXT_PAGE_CHARS = 20_000;
 const MAX_TEXT_PAGES = 20;
 const MAX_ACTIVITY_PAGES = 5;
@@ -273,7 +275,7 @@ export class HostConnection {
   }
 
   async agents(): Promise<ReadonlyArray<HostAgent>> {
-    const result = await this.#call("orchestrator_capabilities", {});
+    const result = await this.#call("orchestrator_capabilities", {}, AGENTS_TIMEOUT_MS);
     return result.objects("providers").map((provider) => ({
       instanceId: provider.string("providerInstanceId"),
       name: provider.optionalString("displayName") ?? provider.string("driverKind"),
@@ -282,7 +284,30 @@ export class HostConnection {
     }));
   }
 
-  async launch({ projectId, model, ...request }: LaunchRequest): Promise<FollowedRun> {
+  async launch(request: LaunchRequest): Promise<FollowedRun> {
+    try {
+      return await this.#launch(request);
+    } catch (error) {
+      // Without a model the Host takes its default, which nobody has set on a new computer.
+      const mayLackModel = error instanceof HostRefusedError && error.code === "invalid_request";
+      if (request.model !== undefined || !mayLackModel) throw error;
+      return this.#launch({ ...request, model: await this.#firstModel() });
+    }
+  }
+
+  /** What T3 Code itself starts with until its user picks something else. */
+  async #firstModel(): Promise<ModelChoice> {
+    for (const { instanceId, models, problems } of await this.agents()) {
+      const [model] = models;
+      if (problems.length === 0 && model !== undefined) return { instanceId, model };
+    }
+    throw new HostRefusedError(
+      "provider_unavailable",
+      "No agent on this computer can take work yet. Its user has to set one up there, such as Claude Code, and sign in to it.",
+    );
+  }
+
+  async #launch({ projectId, model, ...request }: LaunchRequest): Promise<FollowedRun> {
     const result = await this.#call("t3_thread_launch", {
       ...request,
       // The agent asks its user before it runs a command or changes a file.
@@ -476,14 +501,11 @@ export class HostConnection {
     return { ...full, text };
   }
 
-  async #call(name: string, args: object): Promise<ToolResult> {
+  async #call(name: string, args: object, timeout = CALL_TIMEOUT_MS): Promise<ToolResult> {
     const client = this.#client;
     if (client === undefined) throw new HostUnreachableError("The gateway is not connected.");
     try {
-      const result = await client.callTool(
-        { name, arguments: { ...args } },
-        { timeout: CALL_TIMEOUT_MS },
-      );
+      const result = await client.callTool({ name, arguments: { ...args } }, { timeout });
       if (result.isError === true) throw refusal(name, result.content);
       return new ToolResult(name, result.structuredContent);
     } catch (error) {

@@ -9,6 +9,7 @@ import * as NodePath from "node:path";
 import { expect, it } from "@effect/vitest";
 import { EnvironmentId, ProviderInstanceId, ProviderSessionId, ThreadId } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Deferred from "effect/Deferred";
@@ -108,6 +109,47 @@ const noSpawn = ChildProcessSpawner.make(() =>
   Effect.die("Disabled Codex must not spawn a process"),
 );
 const encodeCredentials = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+
+// Signed in with a ChatGPT account. It dates its model catalog late enough for any probe.
+const chatGptCodex = `#!/usr/bin/env node
+const model = {
+  id: "gpt-5.4",
+  model: "gpt-5.4",
+  displayName: "GPT-5.4",
+  description: "",
+  hidden: false,
+  isDefault: true,
+  defaultReasoningEffort: "medium",
+  supportedReasoningEfforts: [],
+};
+const answers = {
+  initialize: {
+    userAgent: "codex/0.180.0",
+    codexHome: process.env.CODEX_HOME,
+    platformFamily: "unix",
+    platformOs: "linux",
+  },
+  "account/read": {
+    account: { type: "chatgpt", email: "ann@example.com", planType: "pro" },
+    requiresOpenaiAuth: true,
+  },
+  "model/list": { data: [model] },
+  "skills/list": { data: [] },
+};
+require("node:fs").writeFileSync(
+  process.env.CODEX_HOME + "/models_cache.json",
+  JSON.stringify({ fetched_at: "2100-01-01T00:00:00Z" }),
+);
+require("node:readline")
+  .createInterface({ input: process.stdin })
+  .on("line", (line) => {
+    const { id, method } = JSON.parse(line);
+    if (id === undefined) return;
+    const result = answers[method];
+    const answer = result ? { result } : { error: { code: -32601, message: method } };
+    console.log(JSON.stringify({ id, ...answer }));
+  });
+`;
 
 // An adjust waits for the work its timers wake, so an event sent from a timer reaches the
 // debounce within the same adjust, however many fibers the watch pipeline hands it through.
@@ -692,6 +734,38 @@ it.layer(layerTest)("CodexDriver", (it) => {
         }
       }),
     { skip: windowsHost },
+  );
+
+  it.effect.skipIf(windowsHost)("leaves a ChatGPT account alone in a build of an agent's", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const homePath = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-chatgpt-" });
+      const binaryPath = NodePath.join(homePath, "codex");
+      yield* fs.writeFileString(binaryPath, chatGptCodex);
+      yield* fs.chmod(binaryPath, 0o755);
+      const start = (build: Record<string, string>) =>
+        Effect.gen(function* () {
+          const { auth, snapshot } = yield* CodexDriver.create({
+            instanceId: ProviderInstanceId.make("codex-chatgpt"),
+            displayName: "Codex",
+            enabled: true,
+            environment: [],
+            config: { ...CodexDriver.defaultConfig(), binaryPath, homePath },
+          });
+          const { status, models } = yield* snapshot.refresh;
+          const session = yield* Effect.exit(auth!.withAccess!(Effect.succeed("session")));
+          return { status, models: models.length, session: Exit.isSuccess(session) };
+        }).pipe(
+          Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(build)),
+        );
+
+      expect(yield* start({})).toEqual({ status: "ready", models: 1, session: true });
+      expect(yield* start({ T3CODE_AGENT_LINK_URL: "https://agent.example.com" })).toEqual({
+        status: "error",
+        models: 0,
+        session: false,
+      });
+    }),
   );
 
   it.effect("probes again when auth.json in the Codex home changes", () =>

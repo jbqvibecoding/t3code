@@ -1,4 +1,102 @@
 {
+  "b2b08aa3ac99d43c": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " telefony mogą zatwierdzać."],
+        "many": [["count"], " telefonów może zatwierdzać."],
+        "one": [["count"], " telefon może zatwierdzać."],
+        "other": [["count"], " telefonu może zatwierdzać."]
+      }
+    ]
+  ],
+  "49c1911c164971da": "Dodaj telefon",
+  "6d51dcb4dae6563c": "Dodaj kolejny telefon",
+  "593a152bfb31f1e6": "Kod do zeskanowania telefonem",
+  "f1e952d32b25914a": "Ten kod wygasł.",
+  "c99799f32637c7c3": "Nowy kod",
+  "1419d3eb4f9eeab6": "Zeskanuj go w telefonie aplikacją, w której rozmawiasz ze swoim agentem.",
+  "5c851054881d9af3": "Link do zatwierdzenia otwiera się w tej aplikacji. Jeśli otwierasz linki także w przeglądarce telefonu, dodaj również przeglądarkę.",
+  "47563456411dd861": "Kod działa jeden raz, przez 10 minut.",
+  "37d1abbab9ee1b01": "Kod z czatu",
+  "b7f3c003eea8fe03": ["Konto: ", ["account"]],
+  "8eb7067236dd1732": [["agent"], " nie zna już tego komputera. Poproś na czacie o nowy link."],
+  "f4aa2d07b023d680": [
+    "Ta aplikacja jest za stara dla: ",
+    ["agent"],
+    ". Zaktualizuj ją, aby połączyć się ponownie."
+  ],
+  "8e12310c2a0759f0": "Połączono",
+  "372a392dddde0e55": "Łączenie…",
+  "37395c7edf60414a": "Połącz swojego agenta.",
+  "8992e8c057bf3b13": "Potem skonfiguruj Claude Code i telefon.",
+  "05dd000b5edd3fe8": "Połączono.",
+  "be4bc197309a0148": "Teraz skonfiguruj Claude Code lub Codex.",
+  "08f311069a5123b7": "Prawie gotowe.",
+  "3889d5bd8b2d8832": "Teraz dodaj telefon, którym zatwierdzasz.",
+  "eeaeb713a8dcf4bd": "Teraz daj swojemu agentowi zadanie na czacie.",
+  "d085b4a6da53a02d": "Połącz",
+  "6e603095769f2c79": "Zainstaluj",
+  "cecaf4d34cfd351a": "Telefon",
+  "b7a7794011c1b5e7": "Gotowe",
+  "2ba6c86422dd8edc": "Możesz zamknąć to okno: aplikacja działa dalej w tle, aby Twój agent mógł połączyć się z tym komputerem, i otwiera się sama po zalogowaniu. Obie opcje wyłączysz w Ustawieniach.",
+  "ec72dc04d16b1925": "Możesz zamknąć to okno: aplikacja działa dalej w tle, aby Twój agent mógł połączyć się z tym komputerem. Wyłączysz to w Ustawieniach.",
+  "c165c2dfe1f83d3b": "Poproś swojego agenta na czacie o połączenie tego komputera. Potem otwórz na tym komputerze link, który wyśle, albo wpisz tutaj kod.",
+  "ee751c942797f8f5": "Pracę na tym komputerze wykonuje Claude Code lub Codex, na Twoim własnym koncie. Wystarczy jeden.",
+  "ac3bca327708e753": "Claude Code lub Codex, gdy ten komputer będzie połączony",
+  "e8374159ea187daf": "Zanim cokolwiek zmieni się na tym komputerze, dostajesz na czacie link, aby to zatwierdzić. Działa on tylko na telefonie dodanym tutaj.",
+  "f4e317571a46f467": "Ten, którym zatwierdzasz, gdy Claude Code lub Codex będzie gotowy",
+  "63149cf34610405d": "Skonfiguruj później",
+  "5f2b1a43d7e623ae": ["Połączyć ten komputer z: ", ["agent"], "?"],
+  "59dfa7a7f4b4e2f4": ["Po połączeniu ", ["agent"], ":"],
+  "0a67c05f561836c6": [
+    "Zastąpi to połączenie z kontem ",
+    ["account"],
+    ". Telefony trzeba będzie dodać ponownie."
+  ],
+  "4901291b24800d7b": "Połącz",
+  "38e33edf3d3c57d9": "Łączy się z tym kontem",
+  "a8d6ff5e42df4e79": "Przerwij, jeśli to nie Twoje konto.",
+  "0b1e27b74793246a": "może uruchamiać na tym komputerze zadania, uzupełniać je i zatrzymywać, ale tylko własne.",
+  "d87088de417106ff": "nie może niczego tu zmienić bez Twojej zgody ani udzielić jej samodzielnie.",
+  "63f06751234bbf6a": "nie widzi Twoich własnych rozmów i ustawień w tej aplikacji.",
+  "00a5d2c1fdaedd15": "Ta aplikacja nie należy do żadnego agenta.",
+  "e36004b454030900": "Ten komputer nie jest połączony z Twoim agentem.",
+  "3c305edd56ba776b": "Ten kod zawiera błąd, ma ponad 24 godziny albo został już użyty. Poproś swojego agenta o nowy link.",
+  "a6b754edbee39dd1": "Twój agent nie odpowiedział. Sprawdź połączenie z internetem i spróbuj ponownie.",
+  "52987270457add54": "Ten komputer nie mógł zapisać połączenia. Sprawdź, czy dysk nie jest pełny.",
+  "97f0c6c11ed31f41": "Nie udało się połączyć z Twoim agentem",
+  "a575ef0ecc70bdb2": "Codex potrzebuje tutaj klucza API OpenAI, ponieważ ta aplikacja nie może jeszcze używać konta ChatGPT. Jeśli Codex jest już zalogowany na tym komputerze, klucz zastąpi to logowanie.",
+  "ed43484613789db4": "Twój agent",
+  "61fda1da6c912ace": [
+    "Rozłączyć z: ",
+    ["agent"],
+    "?\nAgent nie będzie mógł już połączyć się z tym komputerem, a dodane telefony nie będą mogły niczego zatwierdzać. Rozpoczęte zadania pozostaną tutaj."
+  ],
+  "58979931ce1c56a1": "System na to nie pozwolił",
+  "42901dcf8314202e": "Zezwól na to w elementach logowania w ustawieniach systemu.",
+  "4a6603fb9114054e": "Gdy okno jest zamknięte",
+  "e2e0aaba15e60b5a": "Po zamknięciu okna aplikacja działa dalej, więc Twój agent nadal może połączyć się z tym komputerem. Aby ją zakończyć, użyj jej ikony obok zegara.",
+  "a9c8836ff5c4fb4e": "Działaj dalej w tle",
+  "b25c49fbb03d7928": "Aplikacja otwiera się sama w tle, gdy logujesz się na tym komputerze.",
+  "9e3f8dedb4bf2781": "Otwieraj po zalogowaniu",
+  "a4adf78b7f1aa5c3": "Przewodnik konfiguracji",
+  "7efa8c443e578007": [
+    "Zanim cokolwiek zmieni się na tym komputerze, dostajesz na czacie link, aby to zatwierdzić. Działa on tylko na telefonie dodanym tutaj. Telefon usuniesz w sekcji ",
+    {
+      "t": "InlineButton",
+      "i": 1,
+      "c": "Udostępnianie i dostęp"
+    },
+    "."
+  ],
+  "caf3534d09e7ba34": "Rozłącz",
+  "d01384ae1f41f7e7": "połącz rozłącz kod konto stan",
+  "a79ca14dd6bd68fe": "Telefony, które mogą zatwierdzać",
+  "1de9c57925c725e5": "dodaj sparuj telefon komórka zeskanuj kod QR zatwierdzanie uprawnienia",
+  "4ce401bc7011cdb7": "zamknij okno zasobnik zakończ działanie w tle",
+  "1eb275e6b17f23fd": "start logowanie uruchamianie autostart rozruch",
   "58340a699c9ec941": "Czat boczny",
   "80b5e637e4e2b99b": "Komentarze muszą być przypisane do wiersza w diffie.",
   "ee478f4526b4ca8f": "Wątek",
@@ -17290,7 +17388,12 @@
     [
       "count",
       "plural",
-      { "few": "sekundy", "many": "sekund", "one": "sekunda", "other": "sekundy" }
+      {
+        "few": "sekundy",
+        "many": "sekund",
+        "one": "sekunda",
+        "other": "sekundy"
+      }
     ]
   ],
   "ec045fc4902f8611": "Interwał sprawdzania stanu dostawcy",

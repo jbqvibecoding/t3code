@@ -51,7 +51,7 @@ import * as agentService from "./agentService.ts";
 export class AgentLink extends Context.Service<
   AgentLink,
   {
-    readonly state: Effect.Effect<AgentLinkState>;
+    readonly state: Effect.Effect<AgentLinkState, AgentLinkError>;
     /** Whose agent a code is from, to ask the user before connecting. */
     readonly lookUp: (code: string) => Effect.Effect<AgentLinkParties, AgentLinkError>;
     /** Connects this computer instead of whatever it was connected to. */
@@ -128,19 +128,15 @@ const make = Effect.gen(function* () {
   );
   const show = (link: SavedLink, connection: AgentLinkConnection) =>
     Ref.set(current, { link, connection });
-  const state = Ref.get(current).pipe(
-    Effect.map((now): AgentLinkState => ({
-      available: Option.isSome(configuredUrl),
-      link:
-        now === undefined
-          ? null
-          : {
-              agentName: now.link.agentName,
-              accountName: now.link.accountName,
-              connection: now.connection,
-            },
-    })),
-  );
+  const state = Effect.gen(function* () {
+    const now = yield* Ref.get(current);
+    if (now === undefined) return { link: null };
+    const { sessionId, agentName, accountName } = now.link;
+    const phones = yield* AgentLinkPhones.list(sessionId).pipe(Effect.mapError(storageError));
+    return {
+      link: { agentName, accountName, connection: now.connection, phones: phones.length },
+    };
+  }).pipe(Effect.provideContext(context), Effect.withSpan("AgentLink.state"));
 
   /** Takes away what the agent had here, and tells its service, which may be out of reach. */
   const end = Effect.fn("AgentLink.end")(function* (

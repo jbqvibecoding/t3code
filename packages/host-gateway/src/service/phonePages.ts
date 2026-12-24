@@ -5,6 +5,7 @@ import { html } from "hono/html";
 
 import { PHONE_DECISIONS } from "../phoneApi.ts";
 import { bodyUpTo } from "./bodyLimit.ts";
+import { typedCode } from "./connectCodes.ts";
 import { filePage } from "./filePage.ts";
 import { LinkCallError } from "./linkCalls.ts";
 import type { LinkPagesOptions } from "./linkPages.ts";
@@ -107,7 +108,7 @@ export function phonePages(options: PhonePagesOptions) {
     const taskId = form.get("task") ?? undefined;
     let token: string;
     try {
-      token = await context.get("line").pair(form.get("code") ?? "");
+      token = await context.get("line").pair(typedCode(form.get("code") ?? ""));
     } catch (error) {
       const isWrong = error instanceof LinkCallError && error.trouble !== "unreachable";
       if (isWrong) return askToPair(context, { taskId, isWrong }, 404);
@@ -214,7 +215,7 @@ function pairPage(language: PageLanguage, action: string, { code, taskId, isWron
           <input
             id="code"
             name="code"
-            placeholder="XXXXXXXXXXXX"
+            placeholder="XXXX-XXXX-XXXX"
             autocomplete="off"
             autocapitalize="characters"
             spellcheck="false"

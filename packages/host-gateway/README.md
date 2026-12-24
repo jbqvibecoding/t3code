@@ -61,17 +61,19 @@
 3. 用反向代理（如 Caddy、Nginx）把域名转发到它的端口。端口本身不要对公网开放。
 4. 打开 `https://agents.example.com/healthz`，看到 `ok` 就好了。
 
-| 环境变量           | 内容                                                                                                              |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_URL`       | 上面的域名，如 `https://agents.example.com`                                                                       |
-| `AGENT_NAME`       | 你的 agent 叫什么。用户授权时会看到，最多 40 个字                                                                 |
-| `API_KEY`          | 你的 agent 调用时带的密钥。用 `openssl rand -hex 32` 生成                                                         |
-| `CALLBACK_URL`     | 你的 agent 接收通知的地址                                                                                         |
-| `CALLBACK_SECRET`  | 通知签名用的密钥：`whsec_` 后面接 `openssl rand -base64 32` 的输出                                                |
-| `ENCRYPTION_KEY`   | 加密数据库用的密钥。用 `openssl rand -base64 32` 生成，另外存一份。丢了它，数据就打不开，所有用户都要重新连接电脑 |
-| `DATABASE`         | 数据库文件放在哪，默认是当前目录的 `t3-host-gateway.db`                                                           |
-| `PORT`             | 默认 `8787`                                                                                                       |
-| `COMPUTER_DOMAINS` | 只连接这些域名下的电脑，默认 `t3coderelay.com`。多个用逗号隔开                                                    |
+| 环境变量                                             | 内容                                                                                                              |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_URL`                                         | 上面的域名，如 `https://agents.example.com`                                                                       |
+| `AGENT_NAME`                                         | 你的 agent 叫什么。用户授权时会看到，最多 40 个字                                                                 |
+| `API_KEY`                                            | 你的 agent 调用时带的密钥。用 `openssl rand -hex 32` 生成                                                         |
+| `CALLBACK_URL`                                       | 你的 agent 接收通知的地址                                                                                         |
+| `CALLBACK_SECRET`                                    | 通知签名用的密钥：`whsec_` 后面接 `openssl rand -base64 32` 的输出                                                |
+| `ENCRYPTION_KEY`                                     | 加密数据库用的密钥。用 `openssl rand -base64 32` 生成，另外存一份。丢了它，数据就打不开，所有用户都要重新连接电脑 |
+| `DATABASE`                                           | 数据库文件放在哪，默认是当前目录的 `t3-host-gateway.db`                                                           |
+| `PORT`                                               | 默认 `8787`                                                                                                       |
+| `COMPUTER_DOMAINS`                                   | 只连接这些域名下的电脑，默认 `t3coderelay.com`。多个用逗号隔开                                                    |
+| `APP_SCHEME`                                         | 打开你的电脑程序的链接里，`://` 前面那一段。设了它，连接页才有“连接”按钮，否则用户要自己输入连接码                |
+| `DOWNLOAD_MAC`、`DOWNLOAD_WINDOWS`、`DOWNLOAD_LINUX` | 各系统安装包的下载地址。连接页按用户的系统给出“下载”按钮                                                          |
 
 - **升级**：停掉旧的，换文件，再启动。没做完的任务会接上，没送到的通知会补发。
 - **备份**：先停掉服务，再复制数据库文件。
@@ -120,7 +122,7 @@ curl https://agents.example.com/v1/users/42/tasks \
 - **电脑没开也能派。** 这时 `status` 是 `launching`，连上后自动开始。
 - **同一个 `id` 再发一次，不会重复派。** 超时或断线后，照原样重发就行。
 - **HTTP 超时设成 60 秒。** 电脑刚好睡着时，一次调用要等 20 多秒才有结果。
-- **指定模型**：传 `"model": { "instanceId": "claudeAgent", "model": "…" }`，可选的值在 `GET /computers` 里。不传就用 T3 Code 的默认模型。
+- **指定模型**：传 `"model": { "instanceId": "claudeAgent", "model": "…" }`，可选的值在 `GET /computers` 里。不传就用电脑上设好的默认模型；没设过，就用第一个能用的 agent。
 - **要结构化的结果**：传 `outputSchema`（JSON Schema），结果在 `output` 里。
 - **取文件**：只能取任务自己文件夹里的，做到一半也能取，电脑要在线。文件直接从电脑转过来，这个服务不保存，大小不限。用 `POST /computers` 连接的电脑取不了，返回 `files_stay_there`。
 - **出错时**返回 `{ "error": { "code", "message" } }`。`message` 写明了原因和下一步，可以直接交给大模型。你的代码通常只用处理三种：`no_computer`（还没连接电脑）、`sign_in_required`（要重新授权）、`computer_offline`（电脑没响应，稍后再试）。

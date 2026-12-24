@@ -19,6 +19,11 @@ const API_KEY = "Set a long random key, such as one from `openssl rand -hex 32`.
 const CALLBACK_SECRET = "Set `whsec_` followed by the output of `openssl rand -base64 32`.";
 const ENCRYPTION_KEY = "Set the output of `openssl rand -base64 32`, and keep a copy of it.";
 const COMPUTER_DOMAINS = "Set domains such as `t3coderelay.com`, with commas between them.";
+const APP_SCHEME = "Set what comes before `://` in the links that open your program.";
+
+const download = z
+  .url({ protocol: /^https$/, error: "Set the https:// address of the installer." })
+  .optional();
 
 const Environment = z.object({
   PUBLIC_URL: origin,
@@ -43,6 +48,13 @@ const Environment = z.object({
     .default("t3coderelay.com")
     .transform((domains) => domains.split(",").map((domain) => domain.trim().toLowerCase()))
     .pipe(z.array(z.string().regex(/^[\w-]+(\.[\w-]+)+$/, COMPUTER_DOMAINS))),
+  APP_SCHEME: z
+    .string()
+    .regex(/^[a-z][a-z\d.+-]*$/, APP_SCHEME)
+    .optional(),
+  DOWNLOAD_MAC: download,
+  DOWNLOAD_WINDOWS: download,
+  DOWNLOAD_LINUX: download,
 });
 
 /** Throws a `ZodError` that names every variable that is missing or wrong. */
@@ -58,5 +70,13 @@ export function serviceSettings(environment: NodeJS.ProcessEnv): ServiceSettings
     databasePath: variables.DATABASE,
     port: variables.PORT,
     computerDomains: variables.COMPUTER_DOMAINS,
+    program: {
+      scheme: variables.APP_SCHEME,
+      downloads: {
+        mac: variables.DOWNLOAD_MAC,
+        windows: variables.DOWNLOAD_WINDOWS,
+        linux: variables.DOWNLOAD_LINUX,
+      },
+    },
   };
 }

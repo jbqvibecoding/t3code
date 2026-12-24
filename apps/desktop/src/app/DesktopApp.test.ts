@@ -31,6 +31,7 @@ vi.mock("./DesktopStartupRecovery.ts", () => ({ listen: Effect.void }));
 import * as DesktopApp from "./DesktopApp.ts";
 import * as DesktopAppActivation from "./DesktopAppActivation.ts";
 import * as DesktopAppIdentity from "./DesktopAppIdentity.ts";
+import * as DesktopBackground from "./DesktopBackground.ts";
 import * as DesktopClerk from "./DesktopClerk.ts";
 import * as DesktopCustomFrontend from "./DesktopCustomFrontend.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
@@ -174,7 +175,11 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
         } as DesktopSnapShot.DesktopSnapShot["Service"]),
         Effect.provideService(DesktopState.DesktopState, {
           quitting,
+          windowHeldBack: yield* Ref.make(false),
         } as DesktopState.DesktopState["Service"]),
+        Effect.provideService(DesktopBackground.DesktopBackground, {
+          start: Effect.void,
+        } as unknown as DesktopBackground.DesktopBackground["Service"]),
         Effect.provideService(DesktopWindow.DesktopWindow, {
           ensureMain: stub
             .record("window")

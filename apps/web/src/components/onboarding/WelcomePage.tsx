@@ -459,7 +459,7 @@ function TelemetryNotice({ environmentId }: { readonly environmentId: Environmen
 }
 
 // Each part of the page is one band: its label on the left, its rows on the right.
-function WelcomeSection({
+export function WelcomeSection({
   title,
   children,
 }: {
@@ -501,15 +501,20 @@ function terminalCommandFor(provider: ServerProvider, serverConfig: ServerConfig
 }
 
 // Shared by the page (to enable Start) and the agents section, so both agree on what is ready.
-function useWelcomeAgents(environmentId: EnvironmentId) {
+export function useWelcomeAgents(environmentId: EnvironmentId, drivers?: ReadonlyArray<string>) {
   const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const managedPolicy = serverConfig?.managedPolicy;
   return {
     providers,
     serverConfig,
-    ...groupWelcomeAgents(providers, serverConfig?.settings, agentName, (provider) =>
-      isManagedDriverAllowed(managedPolicy, provider.driver),
+    ...groupWelcomeAgents(
+      providers,
+      serverConfig?.settings,
+      agentName,
+      (provider) =>
+        isManagedDriverAllowed(managedPolicy, provider.driver) &&
+        (drivers === undefined || drivers.includes(provider.driver)),
     ),
   };
 }
@@ -519,12 +524,13 @@ const isImportSource = Schema.is(AgentSessionSource);
 const ACP_REGISTRY_DRIVER_KIND = ProviderDriverKind.make("acpRegistry");
 
 /** The headline, with Set up all, and the agents: one first-class agent open at a time. */
-function AgentsSection({
+export function AgentsSection({
   environmentId,
   label,
   isPrimary,
   setupInstanceId,
   onImportSourceEnabled,
+  only,
 }: {
   readonly environmentId: EnvironmentId;
   readonly label: string;
@@ -532,9 +538,17 @@ function AgentsSection({
   readonly setupInstanceId: ProviderInstanceId | undefined;
   // The project scan only reads agents that are on, so turning one on can find more history.
   readonly onImportSourceEnabled: () => void;
+  // Makes this one band of another page, with no other agents than these.
+  readonly only?: {
+    readonly title: string;
+    readonly intro: ReactNode;
+    readonly drivers: ReadonlyArray<string>;
+  };
 }) {
-  const { serverConfig, checking, readyCount, firstClass, found, available } =
-    useWelcomeAgents(environmentId);
+  const { serverConfig, checking, readyCount, firstClass, found, available } = useWelcomeAgents(
+    environmentId,
+    only?.drivers,
+  );
   const gt = useGT();
   const m = useMessages();
   const managedPolicy = useManagedPolicy(environmentId);
@@ -742,26 +756,30 @@ function AgentsSection({
 
   return (
     <>
-      <WelcomeHeadline
-        readyCount={readyCount}
-        label={isPrimary ? null : label}
-        action={
-          toSetUp.length > 1 ? (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={
-                !canSetUp || toSetUp.every((provider) => setup.queue.includes(provider.instanceId))
-              }
-              onClick={() => setup.start(toSetUp.map((provider) => provider.instanceId))}
-            >
-              <T>Set up all</T>
-            </Button>
-          ) : null
-        }
-      />
-      <div className="mt-10 border-t border-border/60">
-        <WelcomeSection title={gt`Agents`}>
+      {only === undefined ? (
+        <WelcomeHeadline
+          readyCount={readyCount}
+          label={isPrimary ? null : label}
+          action={
+            toSetUp.length > 1 ? (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={
+                  !canSetUp ||
+                  toSetUp.every((provider) => setup.queue.includes(provider.instanceId))
+                }
+                onClick={() => setup.start(toSetUp.map((provider) => provider.instanceId))}
+              >
+                <T>Set up all</T>
+              </Button>
+            ) : null
+          }
+        />
+      ) : null}
+      <div className={only === undefined ? "mt-10 border-t border-border/60" : undefined}>
+        <WelcomeSection title={only?.title ?? gt`Agents`}>
+          {only?.intro}
           {firstClass.map((provider) => (
             <SetupAgentRow
               key={provider.instanceId}
@@ -775,7 +793,11 @@ function AgentsSection({
                 setup.queue.includes(provider.instanceId) &&
                 needsWork(provider.instanceId)
               }
-              primary={toSetUp[0] === provider && openId === null}
+              primary={
+                toSetUp[0] === provider &&
+                openId === null &&
+                (only === undefined || readyCount === 0)
+              }
               canSetUp={canSetUp}
               terminalAvailable={
                 canOperateTerminal && terminalCommandFor(provider, serverConfig) !== null
@@ -806,55 +828,57 @@ function AgentsSection({
               {note}
             </p>
           ))}
-          <Collapsible open={showMore} onOpenChange={setMoreOpen}>
-            <CollapsibleTrigger className="group flex min-h-10 w-full items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
-              <RowIcon>
-                <PlusIcon className="size-4" />
-              </RowIcon>
-              <span
-                className={cn(
-                  "text-sm group-hover:text-foreground",
-                  listsAgents ? "text-muted-foreground" : "text-foreground",
-                )}
-              >
-                {listsAgents ? gt`Add more agents` : gt`Set up an agent`}
-              </span>
-              {showMore ? null : <AgentLogoStack providers={available} acp={acpAllowed} />}
-              <ChevronDownIcon className="ml-auto size-4 text-muted-foreground group-data-panel-open:rotate-180" />
-            </CollapsibleTrigger>
-            <CollapsiblePanel>
-              <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
-                {available.map((provider) => (
-                  <AgentRow
-                    key={provider.instanceId}
-                    provider={provider}
-                    state={stateOf(provider)}
-                    compact
-                    action={actionFor(provider)}
-                  />
-                ))}
-              </div>
-              {acpAllowed ? (
-                <div className="flex min-h-9 items-center gap-3">
-                  <RowIcon>
-                    <ACPRegistryIcon className="size-4" />
-                  </RowIcon>
-                  <span className="min-w-0 flex-1 text-sm text-muted-foreground">
-                    <T>More agents in the ACP Registry</T>
-                  </span>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={!canManageProviders}
-                    onClick={() => setAddingProvider(true)}
-                  >
-                    <T>Browse</T>
-                  </Button>
+          {only === undefined ? (
+            <Collapsible open={showMore} onOpenChange={setMoreOpen}>
+              <CollapsibleTrigger className="group flex min-h-10 w-full items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+                <RowIcon>
+                  <PlusIcon className="size-4" />
+                </RowIcon>
+                <span
+                  className={cn(
+                    "text-sm group-hover:text-foreground",
+                    listsAgents ? "text-muted-foreground" : "text-foreground",
+                  )}
+                >
+                  {listsAgents ? gt`Add more agents` : gt`Set up an agent`}
+                </span>
+                {showMore ? null : <AgentLogoStack providers={available} acp={acpAllowed} />}
+                <ChevronDownIcon className="ml-auto size-4 text-muted-foreground group-data-panel-open:rotate-180" />
+              </CollapsibleTrigger>
+              <CollapsiblePanel>
+                <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+                  {available.map((provider) => (
+                    <AgentRow
+                      key={provider.instanceId}
+                      provider={provider}
+                      state={stateOf(provider)}
+                      compact
+                      action={actionFor(provider)}
+                    />
+                  ))}
                 </div>
-              ) : null}
-            </CollapsiblePanel>
-          </Collapsible>
-          {isPrimary ? <CliPathSetup /> : null}
+                {acpAllowed ? (
+                  <div className="flex min-h-9 items-center gap-3">
+                    <RowIcon>
+                      <ACPRegistryIcon className="size-4" />
+                    </RowIcon>
+                    <span className="min-w-0 flex-1 text-sm text-muted-foreground">
+                      <T>More agents in the ACP Registry</T>
+                    </span>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={!canManageProviders}
+                      onClick={() => setAddingProvider(true)}
+                    >
+                      <T>Browse</T>
+                    </Button>
+                  </div>
+                ) : null}
+              </CollapsiblePanel>
+            </Collapsible>
+          ) : null}
+          {isPrimary && only === undefined ? <CliPathSetup /> : null}
           {terminalSession !== null ? (
             <AgentInstallTerminal
               key={`${terminalSession.environmentId}:${terminalSession.providerInstanceId}:${terminalSession.command}`}

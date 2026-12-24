@@ -15,9 +15,15 @@ import type * as CodexSchema from "effect-codex-app-server/schema";
 
 import { withCodexAppServerClient } from "./CodexProvider.ts";
 
+const API_KEY: ProviderAuthMethod = {
+  id: "apiKey",
+  name: "API key",
+  description: null,
+  type: "credentials",
+};
 const METHODS: ReadonlyArray<ProviderAuthMethod> = [
   { id: "chatgpt", name: "ChatGPT account", description: null, type: "agent" },
-  { id: "apiKey", name: "API key", description: null, type: "credentials" },
+  API_KEY,
 ];
 
 const isSpawnError = Schema.is(CodexErrors.CodexAppServerSpawnError);
@@ -37,6 +43,8 @@ type LoginCompleted = CodexSchema.V2AccountLoginCompletedNotification;
  */
 export const makeCodexCliAuth = Effect.fn("makeCodexCliAuth")(function* (options: {
   readonly instanceId: ProviderInstanceId;
+  /** Leaves out the sign-in with a ChatGPT account. */
+  readonly apiKeysOnly: boolean;
   /** Instances that share this key share one Codex home, so one sign-in affects all of them. */
   readonly credentialKey: string;
   readonly launch: {
@@ -219,8 +227,8 @@ export const makeCodexCliAuth = Effect.fn("makeCodexCliAuth")(function* (options
   return yield* ProviderAuthFlow.make({
     instanceId: options.instanceId,
     credentialBinding: { owner: "provider", key: options.credentialKey },
-    methods: Effect.succeed(METHODS),
-    defaultMethodId: "chatgpt",
+    methods: Effect.succeed(options.apiKeysOnly ? [API_KEY] : METHODS),
+    defaultMethodId: options.apiKeysOnly ? API_KEY.id : "chatgpt",
     authenticate,
     logout,
   });

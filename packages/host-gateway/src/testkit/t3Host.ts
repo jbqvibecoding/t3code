@@ -66,7 +66,6 @@ export class T3Host implements AsyncDisposable {
     await NodeFSP.writeFile(
       NodePath.join(folder, "base", "userdata", "settings.json"),
       JSON.stringify({
-        defaultModelSelection: { instanceId: "replay", model: "multi-turn" },
         providerInstances: {
           ...Object.fromEntries(
             REAL_PROVIDERS.map((driver) => [driver, { driver, enabled: false }]),

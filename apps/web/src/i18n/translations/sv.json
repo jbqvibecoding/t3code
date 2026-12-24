@@ -1,4 +1,103 @@
 {
+  "b2b08aa3ac99d43c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " telefon kan godkänna."],
+        "other": [["count"], " telefoner kan godkänna."]
+      }
+    ]
+  ],
+  "49c1911c164971da": "Lägg till en telefon",
+  "6d51dcb4dae6563c": "Lägg till en telefon till",
+  "593a152bfb31f1e6": "Kod att skanna med telefonen",
+  "f1e952d32b25914a": "Koden är för gammal.",
+  "c99799f32637c7c3": "Ny kod",
+  "1419d3eb4f9eeab6": "Skanna den med appen i telefonen där du chattar med din agent.",
+  "5c851054881d9af3": "Länken för att godkänna öppnas i den appen. Om du också öppnar länkar i telefonens webbläsare lägger du till webbläsaren också.",
+  "47563456411dd861": "Koden fungerar en gång, inom 10 minuter.",
+  "37d1abbab9ee1b01": "Kod från chatten",
+  "b7f3c003eea8fe03": ["Konto: ", ["account"]],
+  "8eb7067236dd1732": [
+    ["agent"],
+    " känner inte längre till den här datorn. Be om en ny länk i chatten."
+  ],
+  "f4aa2d07b023d680": [
+    "Appen är för gammal för ",
+    ["agent"],
+    ". Uppdatera den för att ansluta igen."
+  ],
+  "8e12310c2a0759f0": "Ansluten",
+  "372a392dddde0e55": "Ansluter…",
+  "37395c7edf60414a": "Anslut din agent.",
+  "8992e8c057bf3b13": "Konfigurera sedan Claude Code och telefonen.",
+  "05dd000b5edd3fe8": "Ansluten.",
+  "be4bc197309a0148": "Konfigurera nu Claude Code eller Codex.",
+  "08f311069a5123b7": "Nästan klart.",
+  "3889d5bd8b2d8832": "Lägg nu till telefonen du godkänner med.",
+  "eeaeb713a8dcf4bd": "Ge nu din agent en uppgift i chatten.",
+  "d085b4a6da53a02d": "Anslut",
+  "6e603095769f2c79": "Installera",
+  "cecaf4d34cfd351a": "Telefon",
+  "b7a7794011c1b5e7": "Klar",
+  "2ba6c86422dd8edc": "Du kan stänga det här fönstret: appen är kvar i bakgrunden så att din agent når den här datorn, och den öppnas av sig själv när du loggar in. Du kan stänga av båda i Inställningar.",
+  "ec72dc04d16b1925": "Du kan stänga det här fönstret: appen är kvar i bakgrunden så att din agent når den här datorn. Du kan stänga av det i Inställningar.",
+  "c165c2dfe1f83d3b": "Be din agent i chatten att ansluta den här datorn. Öppna sedan länken den skickar på den här datorn, eller ange koden här.",
+  "ee751c942797f8f5": "Claude Code eller Codex gör jobbet på den här datorn, med ditt eget konto. Det räcker med en.",
+  "ac3bca327708e753": "Claude Code eller Codex, när den här datorn är ansluten",
+  "e8374159ea187daf": "Innan något ändras på den här datorn får du en länk i chatten för att godkänna det. Den fungerar bara på en telefon som du lägger till här.",
+  "f4e317571a46f467": "Den du godkänner med, när Claude Code eller Codex är klar",
+  "63149cf34610405d": "Konfigurera senare",
+  "5f2b1a43d7e623ae": ["Ansluta den här datorn till ", ["agent"], "?"],
+  "59dfa7a7f4b4e2f4": ["När datorn är ansluten gäller: ", ["agent"], " …"],
+  "0a67c05f561836c6": [
+    "Det ersätter anslutningen till kontot ",
+    ["account"],
+    ". Telefoner måste läggas till igen."
+  ],
+  "4901291b24800d7b": "Anslut",
+  "38e33edf3d3c57d9": "Ansluter till det här kontot",
+  "a8d6ff5e42df4e79": "Avbryt om det inte är ditt.",
+  "0b1e27b74793246a": "kan starta uppgifter på den här datorn, lägga till i dem och stoppa dem, men bara sina egna.",
+  "d87088de417106ff": "kan inte ändra något här utan ditt godkännande, och kan inte ge det själv.",
+  "63f06751234bbf6a": "ser inte dina egna konversationer och inställningar i appen.",
+  "00a5d2c1fdaedd15": "Appen tillhör ingen agent.",
+  "e36004b454030900": "Den här datorn är inte ansluten till din agent.",
+  "3c305edd56ba776b": "Koden är felskriven, äldre än 24 timmar eller redan använd. Be din agent om en ny länk.",
+  "a6b754edbee39dd1": "Din agent svarade inte. Kontrollera internetanslutningen och försök igen.",
+  "52987270457add54": "Datorn kunde inte spara anslutningen. Kontrollera att disken inte är full.",
+  "97f0c6c11ed31f41": "Det gick inte att ansluta till din agent",
+  "a575ef0ecc70bdb2": "Codex behöver en API-nyckel från OpenAI här, eftersom appen inte kan använda ett ChatGPT-konto än. Om Codex redan är inloggat på den här datorn ersätter nyckeln den inloggningen.",
+  "ed43484613789db4": "Din agent",
+  "61fda1da6c912ace": [
+    "Koppla från ",
+    ["agent"],
+    "?\nDen når inte längre den här datorn, och telefonerna du lagt till kan inte längre godkänna något. Uppgifter som redan startats blir kvar här."
+  ],
+  "58979931ce1c56a1": "Systemet tillät inte detta",
+  "42901dcf8314202e": "Tillåt det under inloggningsobjekt i systemets inställningar.",
+  "4a6603fb9114054e": "När fönstret är stängt",
+  "e2e0aaba15e60b5a": "Appen är kvar när du stänger fönstret, så att din agent fortfarande når den här datorn. Avsluta den från ikonen bredvid klockan.",
+  "a9c8836ff5c4fb4e": "Var kvar i bakgrunden",
+  "b25c49fbb03d7928": "Appen öppnas av sig själv i bakgrunden när du loggar in på den här datorn.",
+  "9e3f8dedb4bf2781": "Öppna vid inloggning",
+  "a4adf78b7f1aa5c3": "Konfigurationsguide",
+  "7efa8c443e578007": [
+    "Innan något ändras på den här datorn får du en länk i chatten för att godkänna det. Den fungerar bara på en telefon som du lägger till här. Ta bort en telefon i ",
+    {
+      "t": "InlineButton",
+      "i": 1,
+      "c": "Delning och åtkomst"
+    },
+    "."
+  ],
+  "caf3534d09e7ba34": "Koppla från",
+  "d01384ae1f41f7e7": "ansluta koppla från kod konto status",
+  "a79ca14dd6bd68fe": "Telefoner som kan godkänna",
+  "1de9c57925c725e5": "lägg till para mobil skanna QR-kod godkännande behörighet",
+  "4ce401bc7011cdb7": "stäng fönster systemfält avsluta kvar i bakgrunden",
+  "1eb275e6b17f23fd": "start inloggning autostart uppstart",
   "58340a699c9ec941": "Sidochatt",
   "80b5e637e4e2b99b": "Kommentarer måste förankras på en rad i diffen.",
   "ee478f4526b4ca8f": "Tråd",
@@ -15862,7 +15961,16 @@
   "e05df18a60c4310e": "Delad policy",
   "1a242d5421628927": "Styr om bakgrundsarbete får köras efter att ett prenumererat intervall har utlösts.",
   "77fdf9a4e5c0285d": "Uppdatera status för fjärrgrenar i bakgrunden.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "sekund", "other": "sekunder" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "sekund",
+        "other": "sekunder"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervall för leverantörshälsa",
   "bae66b38e31db722": "Uppdatera leverantörernas tillgänglighet, versioner och autentiseringsstatus. Uppdateringar av modellkatalogen följer leverantörens uppdateringskontroller.",
   "4105164e21ea3baf": "Strömövervakning av värd",

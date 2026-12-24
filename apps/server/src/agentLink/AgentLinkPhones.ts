@@ -50,6 +50,13 @@ export const newCode = Effect.fn("AgentLinkPhones.newCode")(function* (link: {
   });
 });
 
+/** The phones that a link has now. */
+export const list = Effect.fn("AgentLinkPhones.list")(function* (sessionId: AuthSessionId) {
+  const auth = yield* EnvironmentAuth.EnvironmentAuth;
+  const subject = phoneSubject(sessionId);
+  return (yield* auth.listSessions()).filter((session) => session.subject === subject);
+});
+
 /** Ends all phones and codes of a link. */
 export const end = Effect.fn("AgentLinkPhones.end")(function* (sessionId: AuthSessionId) {
   const auth = yield* EnvironmentAuth.EnvironmentAuth;
@@ -58,9 +65,7 @@ export const end = Effect.fn("AgentLinkPhones.end")(function* (sessionId: AuthSe
   for (const code of yield* auth.listPairingLinks()) {
     if (code.subject === subject) yield* auth.revokePairingLink(code.id);
   }
-  for (const phone of yield* auth.listSessions()) {
-    if (phone.subject === subject) yield* auth.revokeSession(phone.sessionId);
-  }
+  for (const phone of yield* list(sessionId)) yield* auth.revokeSession(phone.sessionId);
 });
 
 const { refusal } = AgentLinkGate;

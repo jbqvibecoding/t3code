@@ -4,10 +4,12 @@ import { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 
+import { AgentWelcomePage } from "../components/agentLink/AgentWelcomePage";
 import { NoProjectsHero } from "../components/NoProjectsHero";
 import { DesktopSignInStep } from "../components/onboarding/DesktopSignInStep";
 import { WelcomePage } from "../components/onboarding/WelcomePage";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
+import { useAgentsComputerId } from "../state/agentLink";
 import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
 
 const decodeEnvironmentId = Schema.decodeOption(EnvironmentId);
@@ -56,11 +58,25 @@ function WelcomeRouteView() {
   const isWelcomeRoute = useLocation({ select: ({ pathname }) => /^\/welcome\/?$/.test(pathname) });
   const [dismissed, setDismissed] = useState(false);
   const openNewThread = useNewThreadHandler();
+  const agentsComputerId = useAgentsComputerId();
   if (waitingForCatalog) return null;
   if (environmentId === null || !isWelcomeRoute || dismissed) return <NoProjectsHero />;
+  // Plain first-run setup only: a shortcut into one part of setup goes straight there.
+  const plainSetup = !reviewProjects && !resumeAgents && setupInstanceId === undefined;
+  if (plainSetup && environmentId === agentsComputerId) {
+    return (
+      <AgentWelcomePage
+        environmentId={environmentId}
+        onDone={() => {
+          setDismissed(true);
+          // Not home, which asks what to work on: this user goes on in the chat.
+          void navigate({ to: "/settings/agent", replace: true });
+        }}
+      />
+    );
+  }
   return (
-    // Plain first-run setup only: a shortcut into one part of setup goes straight there.
-    <DesktopSignInStep enabled={!reviewProjects && !resumeAgents && setupInstanceId === undefined}>
+    <DesktopSignInStep enabled={plainSetup}>
       <WelcomePage
         key={environmentId}
         environmentId={environmentId}

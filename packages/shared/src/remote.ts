@@ -6,6 +6,7 @@ const PAIRING_TOKEN_PARAM = "token";
 const HOSTED_PAIRING_HOST_PARAM = "host";
 const HOSTED_PAIRING_LABEL_PARAM = "label";
 const PAIRING_APP_LINK_PARAM = "pairingUrl";
+const AGENT_LINK_APP_LINK_PARAM = "code";
 const APP_LINK_PROTOCOL = /^t3code(?:-[a-z]+)?:$/;
 const SUPPORTED_REMOTE_BACKEND_PROTOCOLS = new Set(["http:", "https:", "ws:", "wss:"]);
 
@@ -193,14 +194,24 @@ export const readHostedPairingRequest = (url: URL): HostedPairingRequest | null 
 export const buildPairingAppLink = (pairingUrl: string): string =>
   `t3code://pair?${new URLSearchParams([[PAIRING_APP_LINK_PARAM, pairingUrl]])}`;
 
-/** Reads the pairing URL from a `t3code://pair` link on any app channel scheme. */
-export const readPairingAppLink = (value: string): string | null => {
+const readAppLinkParam = (value: string, host: string, param: string): string | null => {
   const url = parseUrl(value);
   if (!url) return null;
-  if (!APP_LINK_PROTOCOL.test(url.protocol) || url.host !== "pair") return null;
+  if (!APP_LINK_PROTOCOL.test(url.protocol) || url.host !== host) return null;
   if (url.pathname !== "" && url.pathname !== "/") return null;
-  return url.searchParams.get(PAIRING_APP_LINK_PARAM)?.trim() || null;
+  return url.searchParams.get(param)?.trim() || null;
 };
+
+/** Reads the pairing URL from a `t3code://pair` link on any app channel scheme. */
+export const readPairingAppLink = (value: string): string | null =>
+  readAppLinkParam(value, "pair", PAIRING_APP_LINK_PARAM);
+
+/**
+ * Reads the code from the `t3code://agent-link` link that the agent's page opens the app with.
+ * The link never says where to connect, or a page could send this computer to a stranger's service.
+ */
+export const readAgentLinkAppLink = (value: string): string | null =>
+  readAppLinkParam(value, "agent-link", AGENT_LINK_APP_LINK_PARAM);
 
 export const resolveRemotePairingTarget = (input: {
   readonly pairingUrl?: string;

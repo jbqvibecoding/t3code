@@ -358,6 +358,14 @@ export const DesktopCliCommandStateSchema = Schema.Struct({
 });
 export type DesktopCliCommandState = typeof DesktopCliCommandStateSchema.Type;
 
+export const DesktopBackgroundStateSchema = Schema.Struct({
+  /** The app stays on when its last window closes. */
+  keepRunning: Schema.Boolean,
+  /** What the system will really do: the user can also turn this off in its own settings. */
+  openAtLogin: Schema.Boolean,
+});
+export type DesktopBackgroundState = typeof DesktopBackgroundStateSchema.Type;
+
 export interface DesktopUpdateActionResult {
   accepted: boolean;
   completed: boolean;
@@ -1275,6 +1283,12 @@ export interface DesktopBridge {
     install: () => Promise<DesktopCliCommandState>;
     uninstall: () => Promise<DesktopCliCommandState>;
     addToPath: () => Promise<DesktopCliCommandState>;
+  };
+  /** Absent in older desktop builds. */
+  background?: {
+    getState: () => Promise<DesktopBackgroundState>;
+    setKeepRunning: (enabled: boolean) => Promise<DesktopBackgroundState>;
+    setOpenAtLogin: (enabled: boolean) => Promise<DesktopBackgroundState>;
   };
   webLinks: {
     setReady: (ready: boolean) => Promise<void>;

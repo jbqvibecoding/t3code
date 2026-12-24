@@ -368,6 +368,13 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   downloadUpdate: () => ipcRenderer.invoke(IpcChannels.UPDATE_DOWNLOAD_CHANNEL),
   installUpdate: (expectedVersion) =>
     ipcRenderer.invoke(IpcChannels.UPDATE_INSTALL_CHANNEL, expectedVersion),
+  background: {
+    getState: () => ipcRenderer.invoke(IpcChannels.BACKGROUND_GET_STATE_CHANNEL),
+    setKeepRunning: (enabled) =>
+      ipcRenderer.invoke(IpcChannels.BACKGROUND_SET_KEEP_RUNNING_CHANNEL, enabled),
+    setOpenAtLogin: (enabled) =>
+      ipcRenderer.invoke(IpcChannels.BACKGROUND_SET_OPEN_AT_LOGIN_CHANNEL, enabled),
+  },
   cliCommand: {
     getState: () => ipcRenderer.invoke(IpcChannels.CLI_COMMAND_GET_STATE_CHANNEL),
     install: () => ipcRenderer.invoke(IpcChannels.CLI_COMMAND_INSTALL_CHANNEL),

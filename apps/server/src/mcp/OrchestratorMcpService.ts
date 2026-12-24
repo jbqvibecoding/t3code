@@ -90,6 +90,8 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as FiberMap from "effect/FiberMap";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
@@ -1530,6 +1532,7 @@ const make = Effect.gen(function* () {
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
+  const rechecks = yield* FiberMap.make<ServerProvider["instanceId"]>();
 
   const requireProject = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(
@@ -3093,11 +3096,15 @@ const make = Effect.gen(function* () {
           enabledForCaller(provider) &&
           orchestrationCapableInstanceIds.has(provider.instanceId),
       );
+      // A probe hangs while the provider's own servers are out of reach, so it goes on without this call.
       yield* Effect.forEach(
         unhealthy,
-        (provider) => providerRegistry.refreshInstance(provider.instanceId),
+        ({ instanceId }) =>
+          FiberMap.run(rechecks, instanceId, { onlyIfMissing: true })(
+            providerRegistry.refreshInstance(instanceId),
+          ).pipe(Effect.flatMap(Fiber.await)),
         { concurrency: "unbounded", discard: true },
-      );
+      ).pipe(Effect.timeoutOption("10 seconds"));
       const machineProviders = unhealthy.length > 0 ? yield* loadProviders : cachedProviders;
       const unscanned =
         cwd === undefined

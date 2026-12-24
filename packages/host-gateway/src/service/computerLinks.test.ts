@@ -30,7 +30,8 @@ it.concurrent("connects a computer by a code that works once, and finds it again
   expect((await agent.noticed("computer.connected")).computer.status).toBe("online");
   await expect(host.linkAgent(code)).rejects.toThrow("code_unknown");
 
-  await service.call("ann", "POST", "/tasks", replayed("write", "approval"));
+  // No model, as an agent asks on a new computer, which has no default one either.
+  await service.call("ann", "POST", "/tasks", { id: "write", message: "Please do write." });
   await service.call("ann", "POST", "/tasks", replayed("plan", "question"));
   await agent.noticed("task.waiting", "write");
   const { task, waitingOn } = await agent.noticed("task.waiting", "plan");
@@ -98,7 +99,16 @@ it.concurrent("gives the agent its own work on a computer, and nothing else ther
   await NodeFSP.mkdir(project);
   await NodeFSP.writeFile(host.file("project/notes.txt"), "private");
   await host.t3("project", "add", project);
-  const own = await host.t3("thread", "start", project, "My own plan", "--wait", "--json");
+  const model = ["--provider", "replay", "--model", "multi-turn"];
+  const own = await host.t3(
+    "thread",
+    "start",
+    project,
+    "My own plan",
+    ...model,
+    "--wait",
+    "--json",
+  );
   const { threadId } = JSON.parse(own) as { threadId: string };
 
   for (const [method, path] of [

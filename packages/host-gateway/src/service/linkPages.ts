@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { html } from "hono/html";
 
 import type { Computers } from "./computers.ts";
+import { readableCode } from "./connectCodes.ts";
 import {
   accountBox,
   type AccountParties,
@@ -11,27 +12,48 @@ import {
   pageHeaders,
 } from "./pageFrame.ts";
 
+type System = "mac" | "windows" | "linux";
+
+/** The agent's program for computers. Without these its users can only type in their code. */
+export interface ProgramAddresses {
+  /** Of links that open it, such as `t3code`. */
+  readonly scheme?: string | undefined;
+  /** Where each system gets it. */
+  readonly downloads: Readonly<Partial<Record<System, string | undefined>>>;
+}
+
 export interface LinkPagesOptions {
   readonly computers: Computers;
   /** What users call the agent. */
   readonly agentName: string;
   /** Where users reach the service. */
   readonly publicUrl: string;
+  readonly program: ProgramAddresses;
 }
 
 const PATH = "/link";
 
-/** A phone has the chat and with it the link, but the program runs on the computer. */
-const isPhone = (userAgent = "") => /Mobi|Android/i.test(userAgent);
+const SYSTEM_NAMES: Readonly<Record<System, string>> = {
+  mac: "Mac",
+  windows: "Windows",
+  linux: "Linux",
+};
 
-/** `XXXX-XXXX-XXXX`, to be read off one screen and typed at another. */
-const readable = (code: string) => code.replaceAll(/(.{4})(?=.)/g, "$1-");
+/** The system of the computer that a page is open on. A phone has none. */
+function systemOf(userAgent = ""): System | undefined {
+  if (/Mobi|Android|CrOS/i.test(userAgent)) return undefined;
+  if (userAgent.includes("Windows")) return "windows";
+  if (userAgent.includes("Macintosh")) return "mac";
+  return userAgent.includes("Linux") ? "linux" : undefined;
+}
 
 /** The pages behind the link that the agent sends a user who wants to connect a computer. */
-export function linkPages({ computers, agentName, publicUrl }: LinkPagesOptions): Hono {
+export function linkPages({ computers, agentName, publicUrl, program }: LinkPagesOptions): Hono {
   const app = new Hono().basePath(PATH);
   app.use(pageHeaders("'self'"));
   const address = `${publicUrl.replace(/^https:\/\//, "")}${PATH}`;
+  const { scheme, downloads } = program;
+  const systems = (["mac", "windows", "linux"] as const).filter((system) => downloads[system]);
 
   app.get("/", (context) => {
     const typed = context.req.query("code");
@@ -46,69 +68,128 @@ export function linkPages({ computers, agentName, publicUrl }: LinkPagesOptions)
     const code = context.req.param("code");
     const accountName = computers.accountOf(code);
     if (accountName === undefined) return context.html(deadCodePage(language, agentName), 404);
-    const isElsewhere = isPhone(context.req.header("user-agent"));
-    const page = { code: readable(code), address, isElsewhere };
-    return context.html(linkPage(language, { agentName, accountName }, page));
+    // The chat with the link is on the phone too, but the program is for the computer.
+    const system = systemOf(context.req.header("user-agent"));
+    const isElsewhere =
+      system === undefined || (systems.length > 0 && downloads[system] === undefined);
+    return context.html(
+      linkPage(
+        language,
+        { agentName, accountName },
+        {
+          code: readableCode(code),
+          address,
+          appLink: scheme === undefined ? undefined : `${scheme}://agent-link?code=${code}`,
+          download:
+            system === undefined || downloads[system] === undefined
+              ? undefined
+              : { system: SYSTEM_NAMES[system], url: downloads[system] },
+          elsewhere: isElsewhere ? systems.map((system) => SYSTEM_NAMES[system]) : undefined,
+        },
+      ),
+    );
   });
   return app;
+}
+
+interface LinkPage {
+  readonly code: string;
+  readonly address: string;
+  readonly appLink: string | undefined;
+  readonly download: { readonly system: string; readonly url: string } | undefined;
+  /** The page is not open where the program has to run, which is on one of these if any is named. */
+  readonly elsewhere: ReadonlyArray<string> | undefined;
 }
 
 function linkPage(
   language: PageLanguage,
   { agentName, accountName }: AccountParties,
-  page: { readonly code: string; readonly address: string; readonly isElsewhere: boolean },
+  { code, address, appLink, download, elsewhere }: LinkPage,
 ) {
-  const { code, address, isElsewhere } = page;
   const strong = (text: string) => html`<strong class="code">${text}</strong>`;
+  const button = (href: string, label: string) => html`<a class="main" href="${href}">${label}</a>`;
   if (language === "zh") {
+    const systems = elsewhere?.length ? `（${elsewhere.join(" 或 ")}）` : "";
     return framed(language, {
       title: `把电脑连接到“${agentName}”`,
       body: html`
         ${accountBox(language, accountName)}
         ${
-          isElsewhere
+          elsewhere !== undefined
             ? html`<p>
-                在要连接的电脑上打开这个网址：${strong(address)}然后输入连接码：${strong(code)}
+                在要连接的电脑${systems}上打开这个网址：${strong(address)}然后输入连接码：${strong(code)}
               </p>`
-            : html`<p>在电脑程序里输入连接码：${strong(code)}</p>`
+            : steps([
+                download &&
+                  html`下载并安装电脑程序。已经装好的，直接看下一步。
+                  ${button(download.url, `下载 ${download.system} 版`)}`,
+                appLink === undefined
+                  ? html`在电脑程序里输入连接码：${strong(code)}`
+                  : html`打开电脑程序，再回到这里点“连接”。 ${button(appLink, "连接")}
+                      <p class="hint">点了没反应？在电脑程序里输入连接码：</p>
+                      ${strong(code)}`,
+              ])
         }
         <p>连接后，它：</p>
         <ul>
           <li>可以在这台电脑上派任务、追加说明、停止任务，只限它自己派的。</li>
-          <li>每次要执行命令或改文件，都要先得到你的批准。它不能替你批准。</li>
+          <li>没有你的批准，不能改动电脑上的任何东西，也不能替你批准。</li>
           <li>看不到你自己在电脑程序里的对话和设置。</li>
         </ul>
       `,
-      hint: isElsewhere
-        ? "连接码只能用一次，24 小时内有效。"
-        : `连接码只能用一次，24 小时内有效。要连接的是另一台电脑？在那台电脑上打开 ${address}，输入上面的码。`,
+      hint:
+        elsewhere !== undefined
+          ? "连接码只能用一次，24 小时内有效。"
+          : `连接码只能用一次，24 小时内有效。要连接的是另一台电脑？在那台电脑上打开 ${address}，输入上面的码。`,
     });
   }
+  const systems = elsewhere?.length ? ` (${elsewhere.join(" or ")})` : "";
   return framed(language, {
     title: `Connect your computer to ${agentName}`,
     body: html`
       ${accountBox(language, accountName)}
       ${
-        isElsewhere
+        elsewhere !== undefined
           ? html`<p>
-              On the computer to connect, open${strong(address)}and enter this code:${strong(code)}
+              On the computer to connect${systems}, open${strong(address)}and enter this
+              code:${strong(code)}
             </p>`
-          : html`<p>Enter this code in the program on your computer:${strong(code)}</p>`
+          : steps([
+              download &&
+                html`Download and install the program. Skip this if you have it already.
+                ${button(download.url, `Download for ${download.system}`)}`,
+              appLink === undefined
+                ? html`Enter this code in the program on your computer:${strong(code)}`
+                : html`Open the program, then come back here and click Connect.
+                    ${button(appLink, "Connect")}
+                    <p class="hint">Nothing happens? Enter this code in the program:</p>
+                    ${strong(code)}`,
+            ])
       }
       <p>Once connected, ${agentName}:</p>
       <ul>
         <li>can start tasks on this computer, add to them and stop them, but only its own.</li>
         <li>
-          needs your approval for every command and every file change. It cannot approve anything
+          cannot change anything on this computer without your approval, and cannot approve anything
           itself.
         </li>
         <li>does not see your own conversations and settings in the program.</li>
       </ul>
     `,
-    hint: isElsewhere
-      ? "The code works once, within 24 hours."
-      : `The code works once, within 24 hours. Connecting another computer? Open ${address} there and enter the code above.`,
+    hint:
+      elsewhere !== undefined
+        ? "The code works once, within 24 hours."
+        : `The code works once, within 24 hours. Connecting another computer? Open ${address} there and enter the code above.`,
   });
+}
+
+/** Numbered, unless there is only one. */
+function steps(contents: ReadonlyArray<ReturnType<typeof html> | undefined>) {
+  const given = contents.filter((content) => content !== undefined);
+  if (given.length === 1) return html`<div class="steps">${given[0]}</div>`;
+  return html`<ol class="steps">
+    ${given.map((content) => html`<li>${content}</li>`)}
+  </ol>`;
 }
 
 function codePage(language: PageLanguage, agentName: string, isWrong: boolean) {

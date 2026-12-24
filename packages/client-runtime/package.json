@@ -264,6 +264,10 @@
       "types": "./src/state/revisionedQuery.ts",
       "default": "./src/state/revisionedQuery.ts"
     },
+    "./state/agent-link": {
+      "types": "./src/state/agentLink.ts",
+      "default": "./src/state/agentLink.ts"
+    },
     "./state/auth": {
       "types": "./src/state/auth.ts",
       "default": "./src/state/auth.ts"

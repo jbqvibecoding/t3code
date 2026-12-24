@@ -9,6 +9,7 @@ import { ComputerLinks } from "./computerLinks.ts";
 import { Computers, type ComputersOptions } from "./computers.ts";
 import { httpApi } from "./httpApi.ts";
 import { acceptLink } from "./linkApi.ts";
+import type { ProgramAddresses } from "./linkPages.ts";
 import { NoticeDelivery } from "./noticeDelivery.ts";
 import { ServiceDatabase } from "./serviceDatabase.ts";
 
@@ -21,6 +22,7 @@ export interface ServiceSettings extends Pick<ComputersOptions, "agentName" | "c
   readonly callbackSecret: Uint8Array;
   /** Where users reach the service. This machine's own address when they only use it from here. */
   readonly publicUrl?: string;
+  readonly program?: ProgramAddresses;
   /** All interfaces unless given. */
   readonly hostname?: string;
   /** 0 takes a free one. */
@@ -67,7 +69,8 @@ export async function startDispatchService(
     computerDomains,
     onError,
   });
-  api = httpApi({ computers, apiKey, agentName, publicUrl, onError });
+  const program = settings.program ?? { downloads: {} };
+  api = httpApi({ computers, apiKey, agentName, publicUrl, program, onError });
   server.on("upgrade", (...upgrade) => acceptLink(computers, links, upgrade));
   notices.open();
   computers.open();

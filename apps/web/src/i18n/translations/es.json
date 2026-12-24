@@ -1,4 +1,103 @@
 {
+  "b2b08aa3ac99d43c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " teléfono puede aprobar."],
+        "other": [["count"], " teléfonos pueden aprobar."]
+      }
+    ]
+  ],
+  "49c1911c164971da": "Añadir un teléfono",
+  "6d51dcb4dae6563c": "Añadir otro teléfono",
+  "593a152bfb31f1e6": "Código para escanear con tu teléfono",
+  "f1e952d32b25914a": "Este código ha caducado.",
+  "c99799f32637c7c3": "Código nuevo",
+  "1419d3eb4f9eeab6": "Escanéalo con la aplicación de tu teléfono en la que chateas con tu agente.",
+  "5c851054881d9af3": "El enlace para aprobar se abre en esa aplicación. Si también abres enlaces en el navegador del teléfono, añade también el navegador.",
+  "47563456411dd861": "El código sirve una sola vez, durante 10 minutos.",
+  "37d1abbab9ee1b01": "Código del chat",
+  "b7f3c003eea8fe03": ["Cuenta: ", ["account"]],
+  "8eb7067236dd1732": [
+    ["agent"],
+    " ya no reconoce este equipo. Pídele un enlace nuevo en el chat."
+  ],
+  "f4aa2d07b023d680": [
+    "Esta aplicación es demasiado antigua para ",
+    ["agent"],
+    ". Actualízala para volver a conectarte."
+  ],
+  "8e12310c2a0759f0": "Conectado",
+  "372a392dddde0e55": "Conectando…",
+  "37395c7edf60414a": "Conecta tu agente.",
+  "8992e8c057bf3b13": "Después configura Claude Code y tu teléfono.",
+  "05dd000b5edd3fe8": "Conectado.",
+  "be4bc197309a0148": "Ahora configura Claude Code o Codex.",
+  "08f311069a5123b7": "Casi listo.",
+  "3889d5bd8b2d8832": "Ahora añade el teléfono con el que apruebas.",
+  "eeaeb713a8dcf4bd": "Ahora dale una tarea a tu agente en el chat.",
+  "d085b4a6da53a02d": "Conectar",
+  "6e603095769f2c79": "Instalar",
+  "cecaf4d34cfd351a": "Teléfono",
+  "b7a7794011c1b5e7": "Listo",
+  "2ba6c86422dd8edc": "Puedes cerrar esta ventana: la aplicación sigue activa en segundo plano para que tu agente llegue a este equipo, y se abre sola cuando inicias sesión. Puedes desactivar ambas cosas en Ajustes.",
+  "ec72dc04d16b1925": "Puedes cerrar esta ventana: la aplicación sigue activa en segundo plano para que tu agente llegue a este equipo. Puedes desactivarlo en Ajustes.",
+  "c165c2dfe1f83d3b": "Pide a tu agente en el chat que conecte este equipo. Después abre en este equipo el enlace que te envíe o escribe aquí el código.",
+  "ee751c942797f8f5": "Claude Code o Codex hace el trabajo en este equipo, con tu propia cuenta. Con uno basta.",
+  "ac3bca327708e753": "Claude Code o Codex, cuando este equipo esté conectado",
+  "e8374159ea187daf": "Antes de que cambie algo en este equipo, recibes en el chat un enlace para aprobarlo. Solo funciona en un teléfono que añadas aquí.",
+  "f4e317571a46f467": "El teléfono con el que apruebas, cuando Claude Code o Codex esté listo",
+  "63149cf34610405d": "Configurar más tarde",
+  "5f2b1a43d7e623ae": ["¿Conectar este equipo a ", ["agent"], "?"],
+  "59dfa7a7f4b4e2f4": ["Una vez conectado, ", ["agent"], ":"],
+  "0a67c05f561836c6": [
+    "Esto sustituye la conexión con la cuenta ",
+    ["account"],
+    ". Hay que volver a añadir los teléfonos."
+  ],
+  "4901291b24800d7b": "Conectar",
+  "38e33edf3d3c57d9": "Se conecta a esta cuenta",
+  "a8d6ff5e42df4e79": "No sigas si no es la tuya.",
+  "0b1e27b74793246a": "puede iniciar tareas en este equipo, ampliarlas y detenerlas, pero solo las suyas.",
+  "d87088de417106ff": "no puede cambiar nada aquí sin tu aprobación, ni darla por sí mismo.",
+  "63f06751234bbf6a": "no ve tus propias conversaciones ni ajustes en esta aplicación.",
+  "00a5d2c1fdaedd15": "Esta aplicación no pertenece a ningún agente.",
+  "e36004b454030900": "Este equipo no está conectado a tu agente.",
+  "3c305edd56ba776b": "Este código está mal escrito, tiene más de 24 horas o ya se ha usado. Pide a tu agente un enlace nuevo.",
+  "a6b754edbee39dd1": "Tu agente no ha respondido. Comprueba tu conexión a internet e inténtalo de nuevo.",
+  "52987270457add54": "Este equipo no ha podido guardar la conexión. Comprueba que el disco no esté lleno.",
+  "97f0c6c11ed31f41": "No se ha podido conectar con tu agente",
+  "a575ef0ecc70bdb2": "Codex necesita aquí una clave de API de OpenAI, porque esta aplicación aún no puede usar una cuenta de ChatGPT. Si Codex ya tiene la sesión iniciada en este equipo, la clave la sustituye.",
+  "ed43484613789db4": "Tu agente",
+  "61fda1da6c912ace": [
+    "¿Desconectar de ",
+    ["agent"],
+    "?\nYa no podrá llegar a este equipo, y los teléfonos que añadiste ya no podrán aprobar nada. Las tareas que ya inició se quedan aquí."
+  ],
+  "58979931ce1c56a1": "Tu sistema no lo ha permitido",
+  "42901dcf8314202e": "Permítelo en los elementos de inicio de sesión de los ajustes del sistema.",
+  "4a6603fb9114054e": "Cuando la ventana está cerrada",
+  "e2e0aaba15e60b5a": "Al cerrar la ventana, la aplicación sigue activa para que tu agente aún llegue a este equipo. Para terminarla, sal desde su icono junto al reloj.",
+  "a9c8836ff5c4fb4e": "Seguir activa en segundo plano",
+  "b25c49fbb03d7928": "La aplicación se abre sola en segundo plano cuando inicias sesión en este equipo.",
+  "9e3f8dedb4bf2781": "Abrir al iniciar sesión",
+  "a4adf78b7f1aa5c3": "Guía de configuración",
+  "7efa8c443e578007": [
+    "Antes de que cambie algo en este equipo, recibes en el chat un enlace para aprobarlo. Solo funciona en un teléfono que añadas aquí. Puedes quitar un teléfono en ",
+    {
+      "t": "InlineButton",
+      "i": 1,
+      "c": "Compartir y acceso"
+    },
+    "."
+  ],
+  "caf3534d09e7ba34": "Desconectar",
+  "d01384ae1f41f7e7": "conectar desconectar código cuenta estado",
+  "a79ca14dd6bd68fe": "Teléfonos que pueden aprobar",
+  "1de9c57925c725e5": "añadir vincular móvil escanear código QR aprobación permiso",
+  "4ce401bc7011cdb7": "cerrar ventana bandeja salir seguir activa",
+  "1eb275e6b17f23fd": "iniciar sesión inicio arranque automático encender",
   "58340a699c9ec941": "Chat lateral",
   "80b5e637e4e2b99b": "Los comentarios deben estar vinculados a una línea dentro del diff.",
   "ee478f4526b4ca8f": "Hilo",
@@ -15937,7 +16036,16 @@
   "e05df18a60c4310e": "Política compartida",
   "1a242d5421628927": "Controla si el trabajo en segundo plano puede ejecutarse cuando vence un intervalo suscrito.",
   "77fdf9a4e5c0285d": "Actualiza en segundo plano el estado de las ramas remotas.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "segundo", "other": "segundos" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "segundo",
+        "other": "segundos"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervalo de estado de los proveedores",
   "bae66b38e31db722": "Actualiza la disponibilidad, las versiones y el estado de autenticación de los proveedores. Las actualizaciones del catálogo de modelos siguen a las comprobaciones de actualización de proveedores.",
   "4105164e21ea3baf": "Monitor de energía del host",

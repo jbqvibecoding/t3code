@@ -25,7 +25,7 @@ const isAlive = (pid: number) => {
 
 const makeHarness = Effect.fn("CodexCliAuth.test.makeHarness")(function* (
   scenario: "complete" | "hang" | "deviceCodeDisabled" | "rejectApiKey",
-  options: { readonly missingBinary?: boolean } = {},
+  options: { readonly missingBinary?: boolean; readonly apiKeysOnly?: boolean } = {},
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -41,6 +41,7 @@ const makeHarness = Effect.fn("CodexCliAuth.test.makeHarness")(function* (
   let changed = 0;
   const controller = yield* makeCodexCliAuth({
     instanceId,
+    apiKeysOnly: options.apiKeysOnly ?? false,
     credentialKey: "codex:test",
     launch: {
       binaryPath: options.missingBinary ? path.join(dir, "missing-codex") : binaryPath,
@@ -51,9 +52,9 @@ const makeHarness = Effect.fn("CodexCliAuth.test.makeHarness")(function* (
       changed += 1;
     }),
   });
-  const phase = (phase: ProviderAuthState["phase"]) =>
+  const phase = (...phases: ReadonlyArray<ProviderAuthState["phase"]>) =>
     controller.subscribe("owner").pipe(
-      Stream.filter((state) => state.phase === phase),
+      Stream.filter((state) => phases.includes(state.phase)),
       Stream.runHead,
       Effect.map(Option.getOrThrow),
     );
@@ -177,6 +178,23 @@ it.live("signs in with an API key without exposing it on failure", () =>
       const login = (yield* h.requests).find((request) => request.method === "account/login/start");
       assert.deepEqual(login?.params, { type: "apiKey", apiKey });
     }
+  }).pipe(Effect.scoped, provide),
+);
+
+it.live("never signs in with a ChatGPT account where only API keys are allowed", () =>
+  Effect.gen(function* () {
+    const h = yield* makeHarness("complete", { apiKeysOnly: true });
+    yield* h.controller.start("owner");
+    const offered = yield* h.phase("waiting", "succeeded", "failed");
+    assert.deepEqual(
+      offered.methods?.map((method) => method.id),
+      ["apiKey"],
+    );
+    assert.strictEqual(offered.interaction?.type, "credentials");
+
+    const asked = yield* makeHarness("complete", { apiKeysOnly: true });
+    yield* asked.controller.start("owner", undefined, "chatgpt");
+    assert.strictEqual((yield* asked.phase("succeeded", "failed")).phase, "failed");
   }).pipe(Effect.scoped, provide),
 );
 

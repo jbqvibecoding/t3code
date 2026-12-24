@@ -12,6 +12,7 @@ import {
   ArchiveIcon,
   FlaskConicalIcon,
   BotIcon,
+  BotMessageSquareIcon,
   PlugIcon,
   createLucideIcon,
   CalendarClockIcon,
@@ -41,6 +42,7 @@ import { T, useGT, useMessages } from "gt-react";
 
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { cn } from "../../lib/utils";
+import { useAgentsComputerId } from "../../state/agentLink";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { PickerRowContent } from "../ui/picker-row-content";
@@ -115,6 +117,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/scheduled-tasks": CalendarClockIcon,
   "/settings/source-control": GitBranchIcon,
   "/settings/worktrees": FolderTreeIcon,
+  "/settings/agent": BotMessageSquareIcon,
   "/settings/connections": ServerIcon,
   "/settings/access": ShieldCheckIcon,
   "/settings/secrets": KeyRoundIcon,
@@ -159,6 +162,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
   const navGroups = settingsNavGroups(
     useHasSecretProvidersEnvironment(),
     useHasMcpGatewayEnvironment(),
+    useAgentsComputerId() !== null,
   );
   const results = searchSettings(query, searchableItems, m);
   const isSearching = query.trim().length > 0;

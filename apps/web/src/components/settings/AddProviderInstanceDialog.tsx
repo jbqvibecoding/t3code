@@ -31,6 +31,7 @@ import {
 
 import { cn } from "../../lib/utils";
 import { normalizeProviderAccentColor } from "../../providerInstances";
+import { useAgentsComputerId } from "../../state/agentLink";
 import { managedInstanceLocks, useManagedPolicy } from "../../state/managedPolicy";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { Button } from "../ui/button";
@@ -174,6 +175,8 @@ export function AddProviderInstanceDialog({
 
   const [wizardStep, setWizardStep] = useState(0);
   const [addingChatGptAccount, setAddingChatGptAccount] = useState(false);
+  // An agent's app takes no ChatGPT accounts.
+  const takesChatGptAccounts = useAgentsComputerId() !== environmentId;
   // Drivers the administrator's policy leaves out are not offered at all.
   const managedPolicy = useManagedPolicy(environmentId);
   const featuredDriverOptions = FEATURED_DRIVER_OPTIONS.filter((option) =>
@@ -513,6 +516,7 @@ export function AddProviderInstanceDialog({
                 />
                 <MultipleAccountsNote environmentId={environmentId} driver={driver} />
                 {offerChatGptAccount &&
+                takesChatGptAccounts &&
                 driver === "codex" &&
                 !driverLocks?.configKeys.has("setupMode") ? (
                   <Button

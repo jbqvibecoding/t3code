@@ -1253,7 +1253,7 @@ class EnvironmentAgentLinkHttpApi extends HttpApiGroup.make("agentLink")
     HttpApiEndpoint.get("state", "/api/agent-link", {
       headers: OptionalBearerHeaders,
       success: AgentLinkState,
-      error: EnvironmentScopeRequiredError,
+      error: [EnvironmentScopeRequiredError, AgentLinkError],
     }).middleware(EnvironmentAuthenticatedAuth),
   )
   .add(

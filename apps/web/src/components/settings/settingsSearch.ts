@@ -35,6 +35,7 @@ export type SettingsPath =
   | "/settings/scheduled-tasks"
   | "/settings/source-control"
   | "/settings/worktrees"
+  | "/settings/agent"
   | "/settings/connections"
   | "/settings/access"
   | "/settings/secrets"
@@ -65,6 +66,8 @@ export interface SettingsSearchItem {
   readonly secretProvidersOnly?: boolean;
   /** Shown only where the Labs MCP gateway is on. */
   readonly mcpGatewayOnly?: boolean;
+  /** Shown only in an app that belongs to the user's agent. */
+  readonly agentsComputerOnly?: boolean;
   readonly cloudOnly?: boolean;
   readonly environmentOnly?: boolean;
   readonly providerSettingsOnly?: boolean;
@@ -98,6 +101,7 @@ export interface SettingsSearchAvailability {
   readonly hasPrimaryEnvironment?: boolean;
   readonly hasSecretProvidersEnvironment?: boolean;
   readonly hasMcpGatewayEnvironment?: boolean;
+  readonly isAgentsComputer?: boolean;
 }
 
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
@@ -117,6 +121,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/tools": msg("Tools"),
   "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
+  "/settings/agent": msg("Your agent"),
   "/settings/connections": msg("Environments"),
   "/settings/access": msg("Sharing & access"),
   "/settings/secrets": msg("Secrets"),
@@ -172,7 +177,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   },
   {
     heading: msg("Connections"),
-    paths: ["/settings/connections", "/settings/access", "/settings/secrets"],
+    paths: ["/settings/agent", "/settings/connections", "/settings/access", "/settings/secrets"],
   },
   {
     heading: msg("More"),
@@ -182,14 +187,16 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
 ];
 
 /**
- * Sidebar groups. Secrets shows only when some environment's server enables secret providers, and
- * Tools only when some environment has the Labs MCP gateway on.
+ * Sidebar groups. Secrets shows only when some environment's server enables secret providers,
+ * Tools only when some environment has the Labs MCP gateway on, and Your agent only in an app that
+ * belongs to one.
  */
 export function settingsNavGroups(
   hasSecretProvidersEnvironment: boolean,
   hasMcpGatewayEnvironment: boolean,
+  isAgentsComputer: boolean,
 ) {
-  return NAV_GROUPS_BY_AVAILABILITY[
+  return (isAgentsComputer ? AGENTS_NAV_GROUPS_BY_AVAILABILITY : NAV_GROUPS_BY_AVAILABILITY)[
     `${hasSecretProvidersEnvironment ? 1 : 0}${hasMcpGatewayEnvironment ? 1 : 0}`
   ]!;
 }
@@ -200,13 +207,18 @@ const navGroupsWithout = (hidden: ReadonlySet<string>) =>
     paths: group.paths.filter((path) => !hidden.has(path)),
   }));
 
+const navGroupsByAvailability = (
+  ...hidden: ReadonlyArray<SettingsPath>
+): Readonly<Record<string, ReturnType<typeof navGroupsWithout>>> => ({
+  "11": navGroupsWithout(new Set(hidden)),
+  "10": navGroupsWithout(new Set([...hidden, "/settings/tools"])),
+  "01": navGroupsWithout(new Set([...hidden, "/settings/secrets"])),
+  "00": navGroupsWithout(new Set([...hidden, "/settings/secrets", "/settings/tools"])),
+});
+
 /** Built once per combination, so the sidebar gets a stable list. */
-const NAV_GROUPS_BY_AVAILABILITY: Readonly<Record<string, ReturnType<typeof navGroupsWithout>>> = {
-  "11": navGroupsWithout(new Set()),
-  "10": navGroupsWithout(new Set(["/settings/tools"])),
-  "01": navGroupsWithout(new Set(["/settings/secrets"])),
-  "00": navGroupsWithout(new Set(["/settings/secrets", "/settings/tools"])),
-};
+const NAV_GROUPS_BY_AVAILABILITY = navGroupsByAvailability("/settings/agent");
+const AGENTS_NAV_GROUPS_BY_AVAILABILITY = navGroupsByAvailability();
 
 export function keybindingSearchAnchorId<Command extends KeybindingCommand>(command: Command) {
   return `keybinding-${command}` as const;
@@ -1666,6 +1678,36 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "agent-link",
+    title: msg("Your agent"),
+    to: "/settings/agent",
+    searchTerms: [msg("connect disconnect code account status")],
+    agentsComputerOnly: true,
+  },
+  {
+    id: "agent-link-phones",
+    title: msg("Phones that can approve"),
+    to: "/settings/agent",
+    searchTerms: [msg("add pair mobile scan QR code approval permission")],
+    agentsComputerOnly: true,
+  },
+  {
+    id: "agent-keep-running",
+    title: msg("Stay on in the background"),
+    to: "/settings/agent",
+    searchTerms: [msg("close window tray quit keep running")],
+    agentsComputerOnly: true,
+    desktopOnly: true,
+  },
+  {
+    id: "agent-open-at-login",
+    title: msg("Open at sign-in"),
+    to: "/settings/agent",
+    searchTerms: [msg("start login startup autostart boot")],
+    agentsComputerOnly: true,
+    desktopOnly: true,
+  },
+  {
     id: "secret-providers",
     title: msg("Secret providers"),
     to: "/settings/secrets",
@@ -1708,6 +1750,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/devices": null,
   "/settings/source-control": "environment-defaults",
   "/settings/worktrees": "project-defaults",
+  "/settings/agent": null,
   "/settings/connections": "connections",
   "/settings/access": "connections",
   "/settings/secrets": null,
@@ -1856,7 +1899,8 @@ export function filterAvailableSettingsSearchItems(
       (!item.agentFeedbackOnly || availability.hasAgentFeedbackEnvironment === true) &&
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true) &&
-      (!item.mcpGatewayOnly || availability.hasMcpGatewayEnvironment === true),
+      (!item.mcpGatewayOnly || availability.hasMcpGatewayEnvironment === true) &&
+      (!item.agentsComputerOnly || availability.isAgentsComputer === true),
   );
 }
 

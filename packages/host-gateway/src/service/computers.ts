@@ -10,7 +10,7 @@ import { beginSignIn, completeSignIn, type CredentialStore, endSignIn } from "..
 import type { Task, TaskStatus, WaitingOn } from "../taskStore.ts";
 import { type HostContact, type TaskNotice, TaskTracker } from "../taskTracker.ts";
 import type { ComputerLinks } from "./computerLinks.ts";
-import { newConnectCode, typedConnectCode } from "./connectCodes.ts";
+import { newConnectCode, typedCode } from "./connectCodes.ts";
 import { LinkCallError, LinkCalls } from "./linkCalls.ts";
 import type { ComputerNoticeType, NoticeDelivery } from "./noticeDelivery.ts";
 import { type Phone, PhoneLine } from "./phoneLine.ts";
@@ -189,13 +189,13 @@ export class Computers {
 
   /** The code behind what someone typed, or undefined when it is wrong, used or too old. */
   usableCode(typed: string): string | undefined {
-    const code = typedConnectCode(typed);
+    const code = typedCode(typed);
     return this.#options.database.invitation(code) === undefined ? undefined : code;
   }
 
   /** The name of the account a code is for. Undefined as `usableCode`. */
   accountOf(code: string): string | undefined {
-    return this.#options.database.invitation(typedConnectCode(code))?.accountName;
+    return this.#options.database.invitation(typedCode(code))?.accountName;
   }
 
   /**
@@ -203,7 +203,7 @@ export class Computers {
    * Undefined as `usableCode`.
    */
   link(code: string, secret: string, name: string): string | undefined {
-    const record = this.#options.database.linkComputer(typedConnectCode(code), secret, name);
+    const record = this.#options.database.linkComputer(typedCode(code), secret, name);
     if (record !== undefined && !this.#computers.has(record.id)) this.#add(record);
     return record?.id;
   }

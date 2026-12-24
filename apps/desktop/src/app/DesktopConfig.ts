@@ -28,6 +28,8 @@ const commaSeparatedStrings = (name: string) =>
     ),
   );
 
+declare const __T3CODE_BUILD_AGENT_LINK_URL__: string | undefined;
+
 const compactEnv = (env: Readonly<Record<string, string | undefined>>): Record<string, string> =>
   Object.fromEntries(
     Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined),
@@ -42,6 +44,16 @@ export const DesktopConfig = Config.all({
   appUserModelIdOverride: trimmedString("T3CODE_DESKTOP_APP_USER_MODEL_ID"),
   devRemoteT3ServerEntryPath: trimmedString("T3CODE_DEV_REMOTE_T3_SERVER_ENTRY_PATH"),
   configuredBackendPort: Config.Port("T3CODE_PORT").pipe(Config.option),
+  /** The service of the agent this build belongs to. The server reads the same. */
+  agentLinkUrl: trimmedString("T3CODE_AGENT_LINK_URL").pipe(
+    Config.map(
+      Option.orElse(() =>
+        typeof __T3CODE_BUILD_AGENT_LINK_URL__ === "undefined"
+          ? Option.none()
+          : trimNonEmptyOption(__T3CODE_BUILD_AGENT_LINK_URL__),
+      ),
+    ),
+  ),
   commitHashOverride: trimmedString("T3CODE_COMMIT_HASH"),
   desktopLanHostOverride: trimmedString("T3CODE_DESKTOP_LAN_HOST"),
   desktopHttpsEndpointUrls: commaSeparatedStrings("T3CODE_DESKTOP_HTTPS_ENDPOINTS"),

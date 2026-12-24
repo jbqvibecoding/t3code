@@ -845,6 +845,11 @@ function StepBody({
   const { copyToClipboard, isCopied } = useCopyToClipboard({ onCopy: () => onMark("opened") });
   const [pending, setPending] = useState(false);
   const [showCommand, setShowCommand] = useState(false);
+  // An agent's app takes no ChatGPT account, which is what Codex signs in with in a terminal.
+  const takesOnlyApiKeys =
+    provider.driver === "codex" &&
+    auth?.methods !== undefined &&
+    !auth.methods.some(({ id }) => id === "chatgpt");
   const done = status === "done";
   const current = status === "current";
   const flowId = auth?.flowId ?? null;
@@ -895,7 +900,7 @@ function StepBody({
       auth={auth}
       activeMethod={setup.methods.get(instanceId) ?? null}
       disabled={disabled}
-      terminalAvailable={terminalAvailable}
+      terminalAvailable={terminalAvailable && !takesOnlyApiKeys}
       onPickMethod={(methodId) => setup.switchMethod(provider, methodId)}
       onUseTerminal={() => {
         void setup.stopSignIn(instanceId).then((stopped) => {
@@ -1230,6 +1235,14 @@ function StepBody({
       return (
         <>
           {title}
+          {takesOnlyApiKeys ? (
+            <StepText>
+              <T>
+                Codex needs an OpenAI API key here, because this app can't use a ChatGPT account
+                yet. If Codex is already signed in on this computer, the key replaces that sign-in.
+              </T>
+            </StepText>
+          ) : null}
           <ProviderAuthCredentialsForm
             key={step.interactionId}
             fields={step.fields}

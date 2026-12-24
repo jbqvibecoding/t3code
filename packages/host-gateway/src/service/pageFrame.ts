@@ -43,6 +43,9 @@ const STYLE = `
   .code { display: block; margin: .25rem 0 1rem; font: 600 1.375rem/1.4 ui-monospace, monospace; overflow-wrap: anywhere; }
   ul, ol { padding-left: 1.25rem; }
   li { margin: .5rem 0; overflow-wrap: anywhere; }
+  .steps { margin: 1.5rem 0; }
+  .steps li { margin: 0 0 1.5rem; }
+  .steps .hint { margin: 1rem 0 0; }
   img { max-width: 100%; }
   input { box-sizing: border-box; width: 100%; min-height: 3rem; padding: 0 .75rem; border: 1px solid; border-radius: .5rem; background: none; color: inherit; font: 600 1.125rem ui-monospace, monospace; }
   button, a.main { box-sizing: border-box; width: 100%; min-height: 3rem; margin-top: 1rem; padding: .5rem 1rem; border: 1px solid; border-radius: .5rem; font: inherit; cursor: pointer; }

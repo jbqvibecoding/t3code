@@ -2247,10 +2247,12 @@ describe("OrchestratorMcpService provider resolution", () => {
         driver: ProviderDriverKind.make("codex"),
         model: "gpt-5.4",
       });
-      let providers: ReadonlyArray<ServerProvider> = [
+      const signedOut: ReadonlyArray<ServerProvider> = [
         codex,
         { ...pi, status: "warning", auth: { status: "unauthenticated" } },
       ];
+      let providers = signedOut;
+      let providerAnswers: Effect.Effect<void> = Effect.void;
       const refreshedInstances: Array<ProviderInstanceId> = [];
       const dependencies = Layer.mergeAll(
         NodeServices.layer,
@@ -2268,9 +2270,10 @@ describe("OrchestratorMcpService provider resolution", () => {
           refreshInstance: (instanceId) =>
             Effect.sync(() => {
               refreshedInstances.push(instanceId);
-              providers = [codex, pi];
-              return providers;
-            }),
+            }).pipe(
+              Effect.andThen(providerAnswers),
+              Effect.map(() => (providers = [codex, pi])),
+            ),
         }),
         adapterRegistryLayer([codexInstanceId, piInstanceId]),
         Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
@@ -2280,12 +2283,28 @@ describe("OrchestratorMcpService provider resolution", () => {
       );
       yield* Effect.gen(function* () {
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-        const capabilities = yield* service.capabilities(scope);
-        const entry = capabilities.providers.find(
-          (provider) => provider.providerInstanceId === piInstanceId,
-        );
-        assert.equal(entry?.canRunChildTask, true);
+        const canRunPi = service
+          .capabilities(scope)
+          .pipe(
+            Effect.map(
+              (capabilities) =>
+                capabilities.providers.find(
+                  (provider) => provider.providerInstanceId === piInstanceId,
+                )?.canRunChildTask,
+            ),
+          );
+        assert.equal(yield* canRunPi, true);
         assert.deepEqual(refreshedInstances, [piInstanceId]);
+
+        // Its probe can hang, which must not hold up the answer about the others.
+        providers = signedOut;
+        providerAnswers = Effect.never;
+        const answers = yield* Effect.all([canRunPi, canRunPi], { concurrency: "unbounded" }).pipe(
+          Effect.forkChild,
+        );
+        yield* TestClock.adjust("10 seconds");
+        assert.deepEqual(yield* Fiber.join(answers), [false, false]);
+        assert.deepEqual(refreshedInstances, [piInstanceId, piInstanceId]);
       }).pipe(Effect.provide(layerOrchestratorService.pipe(Layer.provide(dependencies))));
     }),
   );

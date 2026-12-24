@@ -267,6 +267,7 @@ describe("DesktopLifecycle", () => {
         Effect.provideService(HostProcess.Arguments, [
           "/opt/T3 Code/t3code",
           "--no-sandbox",
+          "--opened-at-login",
           "T3CODE://pair?token=spent",
           "t3code://new?prompt=hello",
         ]),
@@ -275,6 +276,50 @@ describe("DesktopLifecycle", () => {
       assert.deepEqual(options, { execPath: "/opt/T3 Code/t3code", args: ["--no-sandbox"] });
     }),
   );
+
+  it.effect.each([
+    { platform: "linux", stays: Option.none(), quits: true },
+    { platform: "win32", stays: Option.some(true), quits: false },
+    { platform: "darwin", stays: Option.some(false), quits: true },
+  ] satisfies ReadonlyArray<{
+    platform: NodeJS.Platform;
+    stays: Option.Option<boolean>;
+    quits: boolean;
+  }>)("stays on without a window only where it should: %o", ({ platform, stays, quits }) => {
+    const appListeners = new Map<string, (...args: readonly unknown[]) => void>();
+    let quit = false;
+    const layerEnvironment = Layer.succeed(DesktopEnvironment.DesktopEnvironment, {
+      platform,
+      isDevelopment: false,
+      appImagePath: Option.none(),
+    } as DesktopEnvironment.DesktopEnvironment["Service"]);
+    const layer = DesktopLifecycle.layer.pipe(
+      Layer.provideMerge(
+        layerElectronApp(
+          appListeners,
+          Effect.sync(() => {
+            quit = true;
+          }),
+        ),
+      ),
+      Layer.provideMerge(layerElectronTheme),
+      Layer.provideMerge(layerElectronWindow()),
+      Layer.provideMerge(layerDesktopWindow()),
+      Layer.provideMerge(layerEnvironment),
+      Layer.provideMerge(DesktopShutdown.layer),
+      Layer.provideMerge(DesktopState.layer),
+    );
+    return Effect.gen(function* () {
+      yield* (yield* DesktopLifecycle.DesktopLifecycle).register;
+      const state = yield* DesktopState.DesktopState;
+      yield* Ref.set(state.staysWithoutWindow, stays);
+
+      appListeners.get("window-all-closed")?.();
+      yield* Effect.yieldNow;
+
+      assert.strictEqual(quit, quits);
+    }).pipe(Effect.scoped, Effect.provide(layer));
+  });
 
   it.effect("exits on a repeated quit only once shutdown has stalled", () =>
     Effect.gen(function* () {

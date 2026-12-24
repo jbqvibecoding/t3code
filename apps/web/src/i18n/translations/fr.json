@@ -1,4 +1,103 @@
 {
+  "b2b08aa3ac99d43c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " téléphone peut approuver."],
+        "other": [["count"], " téléphones peuvent approuver."]
+      }
+    ]
+  ],
+  "49c1911c164971da": "Ajouter un téléphone",
+  "6d51dcb4dae6563c": "Ajouter un autre téléphone",
+  "593a152bfb31f1e6": "Code à scanner avec votre téléphone",
+  "f1e952d32b25914a": "Ce code a expiré.",
+  "c99799f32637c7c3": "Nouveau code",
+  "1419d3eb4f9eeab6": "Scannez-le avec l’application de votre téléphone dans laquelle vous discutez avec votre agent.",
+  "5c851054881d9af3": "Le lien pour approuver s’ouvre dans cette application. Si vous ouvrez aussi des liens dans le navigateur du téléphone, ajoutez également le navigateur.",
+  "47563456411dd861": "Le code fonctionne une seule fois, pendant 10 minutes.",
+  "37d1abbab9ee1b01": "Code reçu dans le chat",
+  "b7f3c003eea8fe03": ["Compte : ", ["account"]],
+  "8eb7067236dd1732": [
+    ["agent"],
+    " ne reconnaît plus cet ordinateur. Demandez-lui un nouveau lien dans le chat."
+  ],
+  "f4aa2d07b023d680": [
+    "Cette application est trop ancienne pour ",
+    ["agent"],
+    ". Mettez-la à jour pour vous reconnecter."
+  ],
+  "8e12310c2a0759f0": "Connecté",
+  "372a392dddde0e55": "Connexion…",
+  "37395c7edf60414a": "Connectez votre agent.",
+  "8992e8c057bf3b13": "Configurez ensuite Claude Code et votre téléphone.",
+  "05dd000b5edd3fe8": "Connecté.",
+  "be4bc197309a0148": "Configurez maintenant Claude Code ou Codex.",
+  "08f311069a5123b7": "Presque terminé.",
+  "3889d5bd8b2d8832": "Ajoutez maintenant le téléphone avec lequel vous approuvez.",
+  "eeaeb713a8dcf4bd": "Confiez maintenant une tâche à votre agent dans le chat.",
+  "d085b4a6da53a02d": "Connecter",
+  "6e603095769f2c79": "Installer",
+  "cecaf4d34cfd351a": "Téléphone",
+  "b7a7794011c1b5e7": "Terminé",
+  "2ba6c86422dd8edc": "Vous pouvez fermer cette fenêtre : l’application reste active en arrière-plan pour que votre agent puisse joindre cet ordinateur, et elle s’ouvre d’elle-même quand vous ouvrez votre session. Vous pouvez désactiver les deux dans les Paramètres.",
+  "ec72dc04d16b1925": "Vous pouvez fermer cette fenêtre : l’application reste active en arrière-plan pour que votre agent puisse joindre cet ordinateur. Vous pouvez désactiver cela dans les Paramètres.",
+  "c165c2dfe1f83d3b": "Demandez à votre agent dans le chat de connecter cet ordinateur. Ouvrez ensuite le lien reçu sur cet ordinateur, ou saisissez le code ici.",
+  "ee751c942797f8f5": "Claude Code ou Codex fait le travail sur cet ordinateur, avec votre propre compte. Un seul suffit.",
+  "ac3bca327708e753": "Claude Code ou Codex, une fois cet ordinateur connecté",
+  "e8374159ea187daf": "Avant toute modification sur cet ordinateur, vous recevez dans le chat un lien pour l’approuver. Il ne fonctionne que sur un téléphone ajouté ici.",
+  "f4e317571a46f467": "Celui avec lequel vous approuvez, une fois Claude Code ou Codex prêt",
+  "63149cf34610405d": "Configurer plus tard",
+  "5f2b1a43d7e623ae": ["Connecter cet ordinateur à ", ["agent"], " ?"],
+  "59dfa7a7f4b4e2f4": ["Une fois connecté, ", ["agent"], " :"],
+  "0a67c05f561836c6": [
+    "Cela remplace la connexion au compte ",
+    ["account"],
+    ". Les téléphones devront être ajoutés à nouveau."
+  ],
+  "4901291b24800d7b": "Connecter",
+  "38e33edf3d3c57d9": "Se connecte à ce compte",
+  "a8d6ff5e42df4e79": "Arrêtez-vous ici si ce n’est pas le vôtre.",
+  "0b1e27b74793246a": "peut lancer des tâches sur cet ordinateur, les compléter et les arrêter, mais seulement les siennes.",
+  "d87088de417106ff": "ne peut rien modifier ici sans votre accord, ni donner cet accord lui-même.",
+  "63f06751234bbf6a": "ne voit pas vos propres conversations ni vos réglages dans cette application.",
+  "00a5d2c1fdaedd15": "Cette application n’appartient à aucun agent.",
+  "e36004b454030900": "Cet ordinateur n’est pas connecté à votre agent.",
+  "3c305edd56ba776b": "Ce code est mal saisi, date de plus de 24 heures ou a déjà servi. Demandez un nouveau lien à votre agent.",
+  "a6b754edbee39dd1": "Votre agent n’a pas répondu. Vérifiez votre connexion Internet et réessayez.",
+  "52987270457add54": "Cet ordinateur n’a pas pu enregistrer la connexion. Vérifiez que son disque n’est pas plein.",
+  "97f0c6c11ed31f41": "Connexion à votre agent impossible",
+  "a575ef0ecc70bdb2": "Codex a besoin ici d’une clé d’API OpenAI, car cette application ne peut pas encore utiliser un compte ChatGPT. Si Codex est déjà connecté sur cet ordinateur, la clé remplace cette connexion.",
+  "ed43484613789db4": "Votre agent",
+  "61fda1da6c912ace": [
+    "Se déconnecter de ",
+    ["agent"],
+    " ?\nCet ordinateur ne sera plus joignable, et les téléphones ajoutés ne pourront plus rien approuver. Les tâches déjà lancées restent ici."
+  ],
+  "58979931ce1c56a1": "Votre système ne l’a pas autorisé",
+  "42901dcf8314202e": "Autorisez-le dans les éléments d’ouverture de session des réglages de votre système.",
+  "4a6603fb9114054e": "Quand la fenêtre est fermée",
+  "e2e0aaba15e60b5a": "L’application reste active après la fermeture de la fenêtre, pour que votre agent puisse encore joindre cet ordinateur. Pour l’arrêter, quittez-la depuis son icône près de l’horloge.",
+  "a9c8836ff5c4fb4e": "Rester active en arrière-plan",
+  "b25c49fbb03d7928": "L’application s’ouvre d’elle-même en arrière-plan quand vous ouvrez votre session sur cet ordinateur.",
+  "9e3f8dedb4bf2781": "Ouvrir à l’ouverture de session",
+  "a4adf78b7f1aa5c3": "Guide de configuration",
+  "7efa8c443e578007": [
+    "Avant toute modification sur cet ordinateur, vous recevez dans le chat un lien pour l’approuver. Il ne fonctionne que sur un téléphone ajouté ici. Vous pouvez retirer un téléphone dans ",
+    {
+      "t": "InlineButton",
+      "i": 1,
+      "c": "Partage et accès"
+    },
+    "."
+  ],
+  "caf3534d09e7ba34": "Déconnecter",
+  "d01384ae1f41f7e7": "connecter déconnecter code compte état",
+  "a79ca14dd6bd68fe": "Téléphones qui peuvent approuver",
+  "1de9c57925c725e5": "ajouter associer mobile scanner QR code approbation autorisation",
+  "4ce401bc7011cdb7": "fermer fenêtre barre d’état quitter rester active",
+  "1eb275e6b17f23fd": "démarrage session ouverture automatique lancement",
   "58340a699c9ec941": "Discussion annexe",
   "80b5e637e4e2b99b": "Les commentaires doivent être rattachés à une ligne du diff.",
   "ee478f4526b4ca8f": "Fil",
@@ -16017,7 +16116,16 @@
   "e05df18a60c4310e": "Politique partagée",
   "1a242d5421628927": "Détermine si le travail en arrière-plan peut s’exécuter après le déclenchement d’un intervalle abonné.",
   "77fdf9a4e5c0285d": "Actualiser l’état des branches distantes en arrière-plan.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "seconde", "other": "secondes" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "seconde",
+        "other": "secondes"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervalle de santé des fournisseurs",
   "bae66b38e31db722": "Actualise la disponibilité, les versions et l’état d’authentification des fournisseurs. Les mises à jour du catalogue de modèles suivent les vérifications de mise à jour des fournisseurs.",
   "4105164e21ea3baf": "Moniteur d’alimentation de l’hôte",
