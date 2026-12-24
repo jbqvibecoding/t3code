@@ -1,10 +1,15 @@
 import { html } from "hono/html";
 
+import type { TaskFiles } from "../fileApi.ts";
 import type { PhoneApproval, PhoneSecretRequest, PhoneTask } from "../phoneApi.ts";
 import type { Task } from "../taskStore.ts";
 import { shownAsIs } from "./approvalText.ts";
+import { shownSize } from "./filePage.ts";
 import { framed, type PageLanguage } from "./pageFrame.ts";
 import type { ComputerRecord } from "./serviceDatabase.ts";
+
+/** The page opens itself again every few seconds, so it stays short. */
+const MAX_SHOWN_FILES = 50;
 
 /** Goes before a field's name in the form of a secret request, whose agent chose that name. */
 export const VALUE_PREFIX = "value:";
@@ -56,6 +61,9 @@ const ZH = {
   secretHint: "上面的说明是电脑上的 agent 写的，认得这个用途再填。",
   keptOn: (computer: string, account: string, agentCanRead: boolean) =>
     `填的内容存在「${account}」的电脑 ${computer} 上，${agentCanRead ? "24 小时内这个任务的命令能读到" : "agent 看不到"}。它不出现在聊天里，经过服务器但不保存。`,
+  files: "它做的文件",
+  filesHint: "批准之前，可以先点开要用到的文件看看。",
+  moreFiles: "还有别的文件，这里没有列出来。",
 };
 const EN: typeof ZH = {
   waiting: "Waiting for you",
@@ -96,6 +104,9 @@ const EN: typeof ZH = {
     "The agent on your computer wrote the words above, so only fill this in if you know what it is for.",
   keptOn: (computer, account, agentCanRead) =>
     `It is kept on ${computer}, the computer of “${account}”, where ${agentCanRead ? "this task's commands can read it for 24 hours" : "the agent cannot see it"}. It stays out of the chat, and passes through the server without being saved.`,
+  files: "Files it made",
+  filesHint: "Before you approve, you can open the ones it is about to use.",
+  moreFiles: "There are more files, which are not listed here.",
 };
 const wordsIn = (language: PageLanguage) => (language === "zh" ? ZH : EN);
 
@@ -133,6 +144,7 @@ export function taskPage(language: PageLanguage, page: TaskPage) {
         const keptOn = words.keptOn(computer.name, computer.accountName, secret.agentCanRead);
         return secretCard(words, `${path}/secrets`, secret, keptOn);
       })}
+      ${fileList(language, `${path}/file`, waiting.files, waiting.approvals.length > 0)}
     `,
   });
 }
@@ -179,6 +191,30 @@ ${isChange ? changedLines(detail) : shownAsIs(detail)}</pre>
         )}
     </form>
     ${decisions.includes("acceptForSession") ? html`<p class="hint">${words.sessionHint}</p>` : ""}
+  </section>`;
+}
+
+function fileList(
+  language: PageLanguage,
+  address: string,
+  { files, isCut }: TaskFiles,
+  isApproving: boolean,
+) {
+  if (files.length === 0) return "";
+  const words = wordsIn(language);
+  return html`<section>
+    <h2>${words.files}</h2>
+    <ul>
+      ${files.slice(0, MAX_SHOWN_FILES).map(
+        ({ path, size }) =>
+          html`<li>
+            <a href="${address}?path=${encodeURIComponent(path)}">${shownAsIs(path)}</a>
+            <span class="hint">${shownSize(language, size)}</span>
+          </li>`,
+      )}
+    </ul>
+    ${isCut || files.length > MAX_SHOWN_FILES ? html`<p>${words.moreFiles}</p>` : ""}
+    ${isApproving ? html`<p class="hint">${words.filesHint}</p>` : ""}
   </section>`;
 }
 

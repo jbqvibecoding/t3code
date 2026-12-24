@@ -6,20 +6,13 @@ import {
   TrimmedNonEmptyString,
   TurnItemId,
 } from "@t3tools/contracts";
-import { PHONE_DECISIONS, PHONE_PATHS } from "@t3tools/host-gateway/phoneApi";
-import * as ByteSize from "effect/ByteSize";
+import { PHONE_DECISIONS, PHONE_PATHS, type PhoneTask } from "@t3tools/host-gateway/phoneApi";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import {
-  HttpIncomingMessage,
-  HttpRouter,
-  HttpServerRequest,
-  HttpServerResponse,
-} from "effect/http";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as PairingGrantStore from "../auth/PairingGrantStore.ts";
@@ -28,6 +21,7 @@ import { deriveAuthClientMetadata } from "../auth/utils.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as AgentLinkGate from "./AgentLinkGate.ts";
+import { listTaskFiles } from "./taskFiles.ts";
 import { readWaitingRequests } from "./waitingRequests.ts";
 
 /**
@@ -38,7 +32,6 @@ import { readWaitingRequests } from "./waitingRequests.ts";
 
 const CODE_TTL = Duration.minutes(10);
 const PHONE_TTL = Duration.days(180);
-const MAX_BODY = ByteSize.kibibytes(256);
 
 /** Ties a phone to one link. It carries no scope, so it opens nothing else in T3 Code. */
 const phoneSubject = (sessionId: AuthSessionId) => `agent-link-phone:${sessionId}`;
@@ -73,35 +66,6 @@ export const end = Effect.fn("AgentLinkPhones.end")(function* (sessionId: AuthSe
 const { refusal } = AgentLinkGate;
 const done = HttpServerResponse.empty({ status: 204 });
 
-const route = <Body, E, R>(
-  path: `/${string}`,
-  schema: Schema.ConstraintDecoder<Body>,
-  answer: (body: Body) => Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
-) => {
-  // An option, because the error would quote what it could not read, such as a secret.
-  const decode = Schema.decodeUnknownOption(Schema.fromJsonString(schema), {
-    onExcessProperty: "error",
-  });
-  return HttpRouter.add(
-    "POST",
-    path,
-    Effect.gen(function* () {
-      const request = yield* HttpServerRequest.HttpServerRequest;
-      const text = yield* request.text.pipe(
-        Effect.provideService(HttpIncomingMessage.MaxBodySize, MAX_BODY),
-      );
-      const body = decode(text);
-      return Option.isNone(body) ? refusal(400, "invalid_request") : yield* answer(body.value);
-    }).pipe(
-      Effect.catch((cause) =>
-        Effect.logWarning("Could not answer a phone.", { cause }).pipe(
-          Effect.as(refusal(503, "unavailable")),
-        ),
-      ),
-    ),
-  );
-};
-
 /**
  * The sign-in of the phone that asks, if this computer gave it one. Read again for each request,
  * so a phone that the user removed is out at once.
@@ -118,22 +82,23 @@ const pairedPhone = Effect.gen(function* () {
 });
 
 /** For a paired phone only, and only about the agent's own tasks. */
-const taskRoute = <Body extends { readonly threadId: ThreadId }, E, R>(
+const phoneRoute = <Body extends { readonly threadId: ThreadId }, E, R>(
   path: `/${string}`,
   schema: Schema.ConstraintDecoder<Body>,
   answer: (body: Body) => Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
-) =>
-  route(
+) => {
+  const answerPhone = AgentLinkGate.aboutOwnTask(answer);
+  return AgentLinkGate.route(
     path,
     schema,
     Effect.fnUntraced(function* (body) {
-      if ((yield* pairedPhone) === undefined) return refusal(401, "not_paired");
-      const isOwn = yield* AgentLinkGate.ownThreads;
-      return (yield* isOwn(body.threadId)) ? yield* answer(body) : refusal(404, "thread_not_found");
+      const phone = yield* pairedPhone;
+      return phone === undefined ? refusal(401, "not_paired") : yield* answerPhone(body);
     }),
   );
+};
 
-const pair = route(
+const pair = AgentLinkGate.route(
   PHONE_PATHS.pair,
   Schema.Struct({ code: TrimmedNonEmptyString }),
   Effect.fn("AgentLinkPhones.pair")(function* ({ code }) {
@@ -166,13 +131,17 @@ const pair = route(
   }),
 );
 
-const task = taskRoute(PHONE_PATHS.task, Schema.Struct({ threadId: ThreadId }), ({ threadId }) =>
-  readWaitingRequests(threadId).pipe(
-    Effect.map((waiting) => HttpServerResponse.jsonUnsafe(waiting)),
-  ),
+const task = phoneRoute(
+  PHONE_PATHS.task,
+  Schema.Struct({ threadId: ThreadId }),
+  Effect.fn("AgentLinkPhones.task")(function* ({ threadId }) {
+    const waiting = yield* readWaitingRequests(threadId);
+    const files = yield* listTaskFiles(threadId);
+    return HttpServerResponse.jsonUnsafe({ ...waiting, files } satisfies PhoneTask);
+  }),
 );
 
-const approval = taskRoute(
+const approval = phoneRoute(
   PHONE_PATHS.approval,
   Schema.Struct({
     threadId: ThreadId,
@@ -199,7 +168,7 @@ const approval = taskRoute(
   }),
 );
 
-const secret = taskRoute(
+const secret = phoneRoute(
   PHONE_PATHS.secret,
   Schema.Struct({
     threadId: ThreadId,
@@ -239,4 +208,10 @@ const secret = taskRoute(
   }),
 );
 
-export const layer = Layer.mergeAll(pair, task, approval, secret);
+const file = phoneRoute(
+  PHONE_PATHS.file,
+  AgentLinkGate.TaskFileRequest,
+  AgentLinkGate.answerWithFile,
+);
+
+export const layer = Layer.mergeAll(pair, task, approval, secret, file);

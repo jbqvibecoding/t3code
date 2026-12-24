@@ -2,6 +2,8 @@ import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { html } from "hono/html";
 
+import { shownAsIs } from "./approvalText.ts";
+
 export type PageLanguage = "zh" | "en";
 
 export const languageOf = (context: Context): PageLanguage =>
@@ -40,10 +42,12 @@ const STYLE = `
   .account strong { display: block; font-size: 1.125rem; overflow-wrap: anywhere; }
   .code { display: block; margin: .25rem 0 1rem; font: 600 1.375rem/1.4 ui-monospace, monospace; overflow-wrap: anywhere; }
   ul, ol { padding-left: 1.25rem; }
-  li { margin: .5rem 0; }
+  li { margin: .5rem 0; overflow-wrap: anywhere; }
+  img { max-width: 100%; }
   input { box-sizing: border-box; width: 100%; min-height: 3rem; padding: 0 .75rem; border: 1px solid; border-radius: .5rem; background: none; color: inherit; font: 600 1.125rem ui-monospace, monospace; }
-  button { width: 100%; min-height: 3rem; margin-top: 1rem; padding: .5rem 1rem; border: 1px solid; border-radius: .5rem; font: inherit; cursor: pointer; }
-  button.main { border: 0; background: CanvasText; color: Canvas; font-weight: 600; }
+  button, a.main { box-sizing: border-box; width: 100%; min-height: 3rem; margin-top: 1rem; padding: .5rem 1rem; border: 1px solid; border-radius: .5rem; font: inherit; cursor: pointer; }
+  a.main { display: grid; place-items: center; text-decoration: none; }
+  button.main, a.main { border: 0; background: CanvasText; color: Canvas; font-weight: 600; }
   .hint { font-size: .875rem; opacity: .7; }
   [role=alert] { font-weight: 600; }
 `;
@@ -62,7 +66,7 @@ export const framed = (language: PageLanguage, { title, body, hint, next }: Page
         </style>
       </head>
       <body>
-        <h1>${title}</h1>
+        <h1>${shownAsIs(title)}</h1>
         ${body} ${hint === undefined ? "" : html`<p class="hint">${hint}</p>`}
       </body>
     </html>`;
@@ -87,7 +91,7 @@ export const pageHeaders = (formTargets: "'self'" | "*") =>
     context.header("referrer-policy", "same-origin");
     context.header(
       "content-security-policy",
-      `default-src 'none'; style-src 'unsafe-inline'; form-action ${formTargets}; base-uri 'none'; frame-ancestors 'none'`,
+      `default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action ${formTargets}; base-uri 'none'; frame-ancestors 'none'`,
     );
     await next();
   });

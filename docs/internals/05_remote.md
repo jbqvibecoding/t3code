@@ -70,6 +70,10 @@ supervised mode, listed and revoked in Sharing & access.
   summary: Claude puts 400 characters of a tool's arguments in them, and Codex none.
   [`waitingRequests`](../../apps/server/src/agentLink/waitingRequests.ts) therefore shows the tool
   call itself, and offers no approval unless it finds exactly the one that is asked about.
+- **What a task made is untrusted wherever it goes.** Files leave the computer only from the folder
+  that the task got for itself, never through a link in it. The service hands each one on as an
+  attachment in a sandbox: a web page that a task wrote would otherwise run on the origin whose
+  cookie can approve.
 
 ## Hosted web is a client
 

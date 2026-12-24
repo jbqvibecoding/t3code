@@ -86,6 +86,8 @@ it.concurrent("keeps a user's computers and tasks from everyone else", async (co
     ["DELETE", `/computers/${computer.id}`],
     ["POST", "/tasks", task],
     ["GET", "/tasks/plan"],
+    ["GET", "/tasks/plan/files"],
+    ["GET", "/tasks/plan/file?path=notes.txt"],
     ["POST", "/tasks/plan/messages", { message: "Hello" }],
     ["POST", "/tasks/plan/answers", firstOptions(waitingOn)],
     ["POST", "/tasks/plan/stop"],
@@ -93,6 +95,8 @@ it.concurrent("keeps a user's computers and tasks from everyone else", async (co
   for (const attempt of attempts) {
     expect(await service.refusal("bob", ...attempt)).toBe("404 not_found");
   }
+  // T3 Connect's way in has nothing that hands out a file.
+  expect(await service.refusal("ann", "GET", "/tasks/plan/files")).toBe("422 files_stay_there");
   const wrongKey = "x".repeat(40);
   expect(await service.refusal("ann", "GET", "/tasks", undefined, wrongKey)).toBe(
     "401 unauthorized",

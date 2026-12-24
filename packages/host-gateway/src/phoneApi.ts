@@ -1,3 +1,5 @@
+import type { TaskFiles } from "./fileApi.ts";
+
 /**
  * What a phone's page and the computer say to each other. The computer checks the phone and each
  * of its answers itself; the service in between passes both on and keeps neither.
@@ -9,6 +11,7 @@ export const PHONE_PATHS = {
   task: "/phone/task",
   approval: "/phone/approval",
   secret: "/phone/secret",
+  file: "/phone/file",
 } as const;
 
 /** `acceptForSession` covers everything of the same kind for the rest of the task. */
@@ -64,8 +67,9 @@ export interface PhoneSecretRequest {
   readonly fields: ReadonlyArray<PhoneSecretField>;
 }
 
-/** All that a task waits on a phone for. */
+/** All that a task waits on a phone for, and what it has made so far. */
 export interface PhoneTask {
   readonly approvals: ReadonlyArray<PhoneApproval>;
   readonly secrets: ReadonlyArray<PhoneSecretRequest>;
+  readonly files: TaskFiles;
 }

@@ -139,6 +139,11 @@ class ServiceRun implements AsyncDisposable {
     return `${response.status} ${error?.code}`;
   }
 
+  /** Asks for a file that a task made. */
+  file(userId: string, taskId: string, path: string, method = "GET"): Promise<Response> {
+    return this.#fetch(userId, method, `/tasks/${taskId}/file?path=${encodeURIComponent(path)}`);
+  }
+
   /** What a user types or opens on a computer to connect it to their account. */
   async connectCode(userId: string): Promise<string> {
     const { connectUrl } = await this.call<ConnectLink>(userId, "POST", "/connect-links", {

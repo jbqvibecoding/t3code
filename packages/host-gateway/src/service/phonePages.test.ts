@@ -1,4 +1,6 @@
+import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
+import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
 import { expect, it, type TestContext } from "vite-plus/test";
@@ -127,4 +129,52 @@ it.concurrent("hands a secret to the computer and nobody else, until the phone i
 
   await host.unlinkAgent();
   expect((await phone.open(link)).status).not.toBe(200);
+});
+
+it.concurrent("hands out what a task made, and nothing from outside its folder", async (context) => {
+  const { host, service, link } = await atWork(context, [{ do: "ask", command: "python3 run.py" }]);
+  const scratch = host.file("base/scratch");
+  const [own = ""] = await NodeFSP.readdir(scratch);
+  const folder = NodePath.join(scratch, own);
+  const secret = NodePath.join(scratch, "secret.txt");
+  await NodeFSP.writeFile(secret, "private words");
+  await NodeFSP.symlink(secret, NodePath.join(folder, "link.txt"));
+  await NodeFSP.symlink(scratch, NodePath.join(folder, "up"));
+  await NodeFSP.mkdir(NodePath.join(folder, "out"));
+  // More than the service takes of any other answer.
+  const film = NodeCrypto.randomBytes(20_000_000);
+  await NodeFSP.writeFile(NodePath.join(folder, "out", "film.bin"), film);
+  await NodeFSP.writeFile(NodePath.join(folder, "run.py"), 'print("<script>alert()</script>")');
+
+  expect(await service.call("ann", "GET", "/tasks/work/files")).toMatchObject({
+    files: [{ path: "run.py" }, { path: "out/film.bin", size: film.length }],
+    isCut: false,
+  });
+  const sent = await service.file("ann", "work", "out/film.bin");
+  expect(film.equals(await sent.bytes())).toBe(true);
+  // As many as the computer sends at a time, if they stayed open.
+  for (let turn = 0; turn < 256; turn += 1) {
+    expect((await service.file("ann", "work", "out/film.bin", "HEAD")).status).toBe(200);
+  }
+
+  const stranger = new PhoneBrowser(service.url);
+  const phone = new PhoneBrowser(service.url);
+  await phone.pair(await host.phoneCode());
+  const script = `${link}/file?path=run.py`;
+  const download = `${link}/file/download?path=run.py`;
+  expect((await phone.open(link)).text).toContain(new URL(script).search);
+  // Agents write web pages too, which would run on this site with the phone's right to approve.
+  expect((await phone.open(script)).text).toContain("&lt;script&gt;");
+  const { headers } = await phone.open(download);
+  expect(headers.get("content-disposition")).toContain("attachment");
+  expect(headers.get("content-security-policy")).toContain("sandbox");
+  expect((await stranger.open(script)).status).toBe(401);
+  expect((await stranger.open(download)).status).toBe(401);
+
+  for (const path of ["../secret.txt", secret, "link.txt", "up/secret.txt", "out", "", "gone"]) {
+    expect((await service.file("ann", "work", path)).status).toBe(404);
+    const refused = await phone.open(`${link}/file?path=${encodeURIComponent(path)}`);
+    expect(refused.status).toBe(404);
+    expect(refused.text).not.toContain("private words");
+  }
 });

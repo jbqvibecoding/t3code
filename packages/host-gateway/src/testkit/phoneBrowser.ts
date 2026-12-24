@@ -1,6 +1,7 @@
 /** What a page of the service showed. */
 export interface ShownPage {
   readonly status: number;
+  readonly headers: Headers;
   readonly text: string;
   /** Where a form led to. */
   readonly next: string | null;
@@ -52,6 +53,7 @@ export class PhoneBrowser {
     const text = await response.text();
     return {
       status: response.status,
+      headers: response.headers,
       text,
       next: response.headers.get("location"),
       request: /name="request" value="([^"]+)"/.exec(text)?.[1] ?? "",

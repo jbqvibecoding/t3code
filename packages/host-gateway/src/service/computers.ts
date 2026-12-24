@@ -1,3 +1,4 @@
+import { FILE_PATHS, type TaskFiles } from "../fileApi.ts";
 import {
   type Answers,
   type HostAgent,
@@ -10,9 +11,11 @@ import type { Task, TaskStatus, WaitingOn } from "../taskStore.ts";
 import { type HostContact, type TaskNotice, TaskTracker } from "../taskTracker.ts";
 import type { ComputerLinks } from "./computerLinks.ts";
 import { newConnectCode, typedConnectCode } from "./connectCodes.ts";
+import { LinkCallError, LinkCalls } from "./linkCalls.ts";
 import type { ComputerNoticeType, NoticeDelivery } from "./noticeDelivery.ts";
 import { type Phone, PhoneLine } from "./phoneLine.ts";
 import type { ComputerRecord, ServiceDatabase, TaskRecord } from "./serviceDatabase.ts";
+import { Files } from "./taskFiles.ts";
 
 /** `offline` says nothing about whether its agents still work. */
 export type ComputerStatus = "online" | "offline" | "sign_in_required";
@@ -62,7 +65,8 @@ type ServiceErrorCode =
   | "no_computer"
   | "choose_computer"
   | "turn_on_t3_connect"
-  | "not_t3_connect";
+  | "not_t3_connect"
+  | "files_stay_there";
 
 /** The agent asked for something that cannot be done, and `code` says why. */
 export class ServiceError extends Error {
@@ -355,6 +359,34 @@ export class Computers {
   async stop(userId: string, taskId: string): Promise<TaskView> {
     const { computer } = this.#myTask(userId, taskId);
     return this.#taskView(computer, await computer.tracker.stop(taskId));
+  }
+
+  /** What a task has made so far. */
+  async files(userId: string, taskId: string): Promise<TaskFiles> {
+    const { calls, threadId } = this.#fileSource(userId, taskId);
+    if (threadId === undefined) return { files: [], isCut: false };
+    return calls.ask(FILE_PATHS.list, { threadId }, Files);
+  }
+
+  async file(userId: string, taskId: string, path: string, signal: AbortSignal): Promise<Response> {
+    const { calls, threadId } = this.#fileSource(userId, taskId);
+    if (threadId === undefined) throw new LinkCallError("unknown");
+    return calls.open(FILE_PATHS.read, { threadId, path }, signal);
+  }
+
+  #fileSource(userId: string, taskId: string) {
+    const { computer, task } = this.#myTask(userId, taskId);
+    const { id, host, isLinked } = computer.record;
+    if (!isLinked) {
+      throw new ServiceError(
+        "files_stay_there",
+        "Files can only be fetched from a computer that was connected with a connect link. This one was added by its address.",
+      );
+    }
+    return {
+      calls: new LinkCalls(host, this.#options.links.fetch(id)),
+      threadId: task.threadId,
+    };
   }
 
   async view(id: string): Promise<ComputerView> {

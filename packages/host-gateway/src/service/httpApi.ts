@@ -10,6 +10,7 @@ import { SignInFailedError } from "../hostOAuth.ts";
 import { TaskStateError } from "../taskTracker.ts";
 import { ServiceError } from "./computers.ts";
 import { linkApi } from "./linkApi.ts";
+import { LinkCallError } from "./linkCalls.ts";
 import { linkPages, type LinkPagesOptions } from "./linkPages.ts";
 import { languageOf, pageHeaders } from "./pageFrame.ts";
 import { phonePages } from "./phonePages.ts";
@@ -20,6 +21,7 @@ import {
   type SignInTrouble,
   troublePage,
 } from "./signInPages.ts";
+import { sendFile } from "./taskFiles.ts";
 
 export interface HttpApiOptions extends LinkPagesOptions {
   /** What the agent proves itself with. It may act for every user. */
@@ -69,9 +71,11 @@ function failure(error: unknown): readonly [ContentfulStatusCode, code: string, 
   if (error instanceof SignInRequiredError) {
     return [409, "sign_in_required", "The user has to sign in again at the computer's connectUrl."];
   }
-  if (error instanceof HostUnreachableError) {
+  const isLinkCall = error instanceof LinkCallError;
+  if (error instanceof HostUnreachableError || (isLinkCall && error.trouble === "unreachable")) {
     return [503, "computer_offline", "The computer did not answer. Try again once it is online."];
   }
+  if (isLinkCall) return [404, "not_found", "This task has no such file in its folder."];
   if (error instanceof HostRefusedError) return [422, "refused", error.message];
   return [500, "internal", "The service failed. Its log says why."];
 }
@@ -143,6 +147,17 @@ function serveAgent(app: Hono, { computers, apiKey }: HttpApiOptions): void {
   api.get("/tasks/:taskId", async (context) => {
     const { userId, taskId } = context.req.param();
     return context.json(await computers.task(userId, taskId));
+  });
+  api.get("/tasks/:taskId/files", async (context) => {
+    const { userId, taskId } = context.req.param();
+    return context.json(await computers.files(userId, taskId));
+  });
+  // Its path is in the query, where nothing on the way takes `..` or a second `/` out of it.
+  api.get("/tasks/:taskId/file", async (context) => {
+    const { userId, taskId } = context.req.param();
+    const path = context.req.query("path") ?? "";
+    const { signal } = context.req.raw;
+    return sendFile(context, path, await computers.file(userId, taskId, path, signal));
   });
   api.post("/tasks/:taskId/messages", async (context) => {
     const { userId, taskId } = context.req.param();

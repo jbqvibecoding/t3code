@@ -5,15 +5,20 @@ import { html } from "hono/html";
 
 import { PHONE_DECISIONS } from "../phoneApi.ts";
 import { bodyUpTo } from "./bodyLimit.ts";
+import { filePage } from "./filePage.ts";
+import { LinkCallError } from "./linkCalls.ts";
 import type { LinkPagesOptions } from "./linkPages.ts";
 import { framed, languageOf, type PageLanguage, pageHeaders } from "./pageFrame.ts";
-import { type PhoneLine, PhoneLineError } from "./phoneLine.ts";
+import type { PhoneLine } from "./phoneLine.ts";
 import { deadLinkPage } from "./signInPages.ts";
+import { sendFile } from "./taskFiles.ts";
 import { taskPage, unstartedPage, VALUE_PREFIX } from "./taskPage.ts";
 
 export interface PhonePagesOptions extends LinkPagesOptions {
   readonly onError: (error: unknown) => void;
 }
+
+type PhoneEnv = { Variables: { line: PhoneLine } };
 
 /** Each computer's pages have one of their own. */
 const COOKIE = "phone";
@@ -35,15 +40,28 @@ const formOf = async (context: Context) => new URLSearchParams(await context.req
  */
 export function phonePages(options: PhonePagesOptions) {
   const { computers, agentName, publicUrl, onError } = options;
-  const app = new Hono<{ Variables: { line: PhoneLine } }>().basePath("/computers/:computerId");
+  const app = new Hono<PhoneEnv>().basePath("/computers/:computerId");
   const home = (context: Context) => `/computers/${context.req.param("computerId")}`;
   const pageOf = (context: Context, taskId: string) =>
     `${home(context)}/tasks/${encodeURIComponent(taskId)}`;
   const taskOf = (context: Context) => {
     const { computerId = "", taskId = "" } = context.req.param();
     const found = computers.phoneTask(computerId, taskId);
-    if (found === undefined) throw new PhoneLineError("unknown");
+    if (found === undefined) throw new LinkCallError("unknown");
     return found;
+  };
+  /** Its path is in the query, where nothing on the way takes `..` or a second `/` out of it. */
+  const openFile = async (context: Context<PhoneEnv>) => {
+    const { threadId = "" } = taskOf(context).task;
+    const path = context.req.query("path") ?? "";
+    const file = await context
+      .get("line")
+      .file(threadId, path, context.req.raw.signal)
+      .catch((error: unknown) => {
+        if (error instanceof LinkCallError && error.trouble === "unknown") return undefined;
+        throw error;
+      });
+    return { path, file };
   };
   const deadLink = (context: Context) =>
     context.html(deadLinkPage(languageOf(context), agentName), 404);
@@ -65,7 +83,7 @@ export function phonePages(options: PhonePagesOptions) {
     },
   );
   app.onError((error, context) => {
-    if (!(error instanceof PhoneLineError)) throw error;
+    if (!(error instanceof LinkCallError)) throw error;
     const taskId = context.req.param("taskId");
     const back = taskId === undefined ? `${home(context)}/phones` : pageOf(context, taskId);
     if (error.trouble === "unreachable") {
@@ -91,7 +109,7 @@ export function phonePages(options: PhonePagesOptions) {
     try {
       token = await context.get("line").pair(form.get("code") ?? "");
     } catch (error) {
-      const isWrong = error instanceof PhoneLineError && error.trouble !== "unreachable";
+      const isWrong = error instanceof LinkCallError && error.trouble !== "unreachable";
       if (isWrong) return askToPair(context, { taskId, isWrong }, 404);
       throw error;
     }
@@ -122,11 +140,22 @@ export function phonePages(options: PhonePagesOptions) {
       }),
     );
   });
+  app.get("/tasks/:taskId/file", async (context) => {
+    const { path, file } = await openFile(context);
+    const taskUrl = pageOf(context, context.req.param("taskId"));
+    const page = { path, file, taskUrl, downloadUrl: `${taskUrl}/file/download` };
+    const status = file === undefined ? 404 : 200;
+    return context.html(await filePage(languageOf(context), page), status);
+  });
+  app.get("/tasks/:taskId/file/download", async (context) => {
+    const { path, file } = await openFile(context);
+    return file === undefined ? deadLink(context) : sendFile(context, path, file);
+  });
   app.post("/tasks/:taskId/approvals", async (context) => {
     const { task } = taskOf(context);
     const form = await formOf(context);
     const decision = PHONE_DECISIONS.find((known) => known === form.get("decision"));
-    if (decision === undefined) throw new PhoneLineError("not_taken");
+    if (decision === undefined) throw new LinkCallError("not_taken");
     const line = context.get("line");
     await line.decide(task.threadId ?? "", form.get("request") ?? "", decision);
     return context.redirect(pageOf(context, task.id), 303);

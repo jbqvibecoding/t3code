@@ -216,5 +216,5 @@ export const readWaitingRequests = Effect.fn("AgentLinkPhones.readWaitingRequest
   return {
     approvals: approvalsOf(pending, calls),
     secrets: secretsOf(pending),
-  } satisfies PhoneTask;
+  } satisfies Omit<PhoneTask, "files">;
 });

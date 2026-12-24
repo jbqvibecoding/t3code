@@ -20,6 +20,7 @@ import * as Fiber from "effect/Fiber";
 import * as FiberHandle from "effect/FiberHandle";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import type * as Path from "effect/Path";
 import * as Random from "effect/Random";
 import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
@@ -32,6 +33,7 @@ import type * as PairingGrantStore from "../auth/PairingGrantStore.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import { agentLinkUrlConfig } from "../cloud/publicConfig.ts";
+import type * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import type * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import type * as SecretRequests from "../secrets/SecretRequests.ts";
@@ -97,8 +99,10 @@ type Outside =
   | HttpClient.HttpClient
   | HttpServer.HttpServer
   | PairingGrantStore.PairingGrantStore
+  | Path.Path
   | SecretRequests.SecretRequests
   | SecureRandom.SecureRandom
+  | ServerConfig.ServerConfig
   | SessionStore.SessionStore
   | ThreadManagement.ThreadManagementService;
 

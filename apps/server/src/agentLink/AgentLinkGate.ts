@@ -14,10 +14,12 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
+import { FILE_PATHS } from "@t3tools/host-gateway/fileApi";
 import * as ByteSize from "effect/ByteSize";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -36,6 +38,7 @@ import * as NetAddress from "effect/net/NetAddress";
 
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import { loopbackUrlHostForAddress } from "../startupAccess.ts";
+import { listTaskFiles, sendTaskFile } from "./taskFiles.ts";
 
 /** The agent that a request over the link comes from. */
 export class LinkedAgent extends Context.Service<
@@ -49,6 +52,7 @@ export class LinkedAgent extends Context.Service<
 >()("t3/agentLink/AgentLinkGate/LinkedAgent") {}
 
 const MAX_BODY = ByteSize.mebibytes(2);
+const MAX_JSON = ByteSize.kibibytes(256);
 
 const Meta = Schema.optionalKey(Schema.Record(Schema.String, Schema.Json));
 const envelope = {
@@ -69,8 +73,8 @@ const toolCall = <const Name extends string, Arguments extends Schema.Top>(
 const NoArguments = Schema.Record(Schema.String, Schema.Never);
 
 /**
- * All that the agent's service may ask of this computer. Anything else is refused, down to single
- * arguments, so that new ones of T3 Code's tools do not open by themselves.
+ * All that the agent's service may ask of T3 Code's own tools. Anything else is refused, down to
+ * single arguments, so that new ones do not open by themselves.
  */
 const AgentRequest = Schema.Union([
   Schema.Struct({
@@ -252,7 +256,7 @@ const threadNotFound = (id: AgentRequest["id"]) =>
   });
 
 /** Tells a thread that the linked agent started, or that came out of such a one, from the rest. */
-export const ownThreads = Effect.gen(function* () {
+const ownThreads = Effect.gen(function* () {
   const { sessionId } = yield* LinkedAgent;
   const threads = yield* ThreadManagement.ThreadManagementService;
   return (threadId: ThreadId) =>
@@ -260,6 +264,50 @@ export const ownThreads = Effect.gen(function* () {
       .getThreadShell(threadId)
       .pipe(Effect.map((thread) => thread?.linkOrigin?.sessionId === sessionId));
 });
+
+/** Takes only JSON of this shape, and of what goes wrong inside it tells no more than that. */
+export const route = <Body, E, R>(
+  path: `/${string}`,
+  schema: Schema.ConstraintDecoder<Body>,
+  answer: (body: Body) => Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
+) => {
+  // An option, because the error would quote what it could not read, such as a secret.
+  const decode = Schema.decodeUnknownOption(Schema.fromJsonString(schema), {
+    onExcessProperty: "error",
+  });
+  return HttpRouter.add(
+    "POST",
+    path,
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const text = yield* request.text.pipe(
+        Effect.provideService(HttpIncomingMessage.MaxBodySize, MAX_JSON),
+      );
+      const body = decode(text);
+      return Option.isNone(body) ? refusal(400, "invalid_request") : yield* answer(body.value);
+    }).pipe(
+      Effect.catch((cause) =>
+        Effect.logWarning("Could not answer over the agent link.", { path, cause }).pipe(
+          Effect.as(refusal(503, "unavailable")),
+        ),
+      ),
+    ),
+  );
+};
+
+/** Keeps an answer to the agent's own tasks. Of any other thread it says that there is none. */
+export const aboutOwnTask = <Body extends { readonly threadId: ThreadId }, E, R>(
+  answer: (body: Body) => Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
+) =>
+  Effect.fnUntraced(function* (body: Body) {
+    const isOwn = yield* ownThreads;
+    return (yield* isOwn(body.threadId)) ? yield* answer(body) : refusal(404, "thread_not_found");
+  });
+
+export const TaskFileRequest = Schema.Struct({ threadId: ThreadId, path: Schema.String });
+
+export const answerWithFile = ({ threadId, path }: typeof TaskFileRequest.Type) =>
+  Effect.map(sendTaskFile(threadId, path), (file) => file ?? refusal(404, "file_not_found"));
 
 /** T3 Code's events leave out that an agent asks for a secret, and it only waits some minutes. */
 const secretRequestEvents = Effect.fnUntraced(function* (
@@ -399,7 +447,7 @@ const answerAgent = Effect.fn("AgentLinkGate.answer")(function* () {
   });
 });
 
-export const layer = HttpRouter.add(
+const mcp = HttpRouter.add(
   "POST",
   "/mcp",
   answerAgent().pipe(
@@ -410,3 +458,15 @@ export const layer = HttpRouter.add(
     ),
   ),
 );
+
+const files = route(
+  FILE_PATHS.list,
+  Schema.Struct({ threadId: ThreadId }),
+  aboutOwnTask(({ threadId }) =>
+    Effect.map(listTaskFiles(threadId), (list) => HttpServerResponse.jsonUnsafe(list)),
+  ),
+);
+
+const file = route(FILE_PATHS.read, TaskFileRequest, aboutOwnTask(answerWithFile));
+
+export const layer = Layer.mergeAll(mcp, files, file);

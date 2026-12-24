@@ -7,6 +7,7 @@ import * as NodeURL from "node:url";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { expect, it } from "vite-plus/test";
 
+import { FILE_PATHS } from "../fileApi.ts";
 import { HostConnection } from "../hostConnection.ts";
 import { PHONE_PATHS } from "../phoneApi.ts";
 import { GatewayRun, hostStore } from "../testkit/gatewayRun.ts";
@@ -95,6 +96,7 @@ it.concurrent("gives the agent its own work on a computer, and nothing else ther
 
   const project = host.file("project");
   await NodeFSP.mkdir(project);
+  await NodeFSP.writeFile(host.file("project/notes.txt"), "private");
   await host.t3("project", "add", project);
   const own = await host.t3("thread", "start", project, "My own plan", "--wait", "--json");
   const { threadId } = JSON.parse(own) as { threadId: string };
@@ -156,7 +158,15 @@ it.concurrent("gives the agent its own work on a computer, and nothing else ther
   const { code } = await host.phoneCode();
   const paired = await ask(PHONE_PATHS.pair, { code });
   const { token } = (await paired.json()) as { token: string };
-  expect((await ask(PHONE_PATHS.task, { threadId }, token)).status).toBe(404);
+  for (const [path, body] of [
+    [PHONE_PATHS.task, { threadId }],
+    [PHONE_PATHS.file, { threadId, path: "notes.txt" }],
+    [FILE_PATHS.list, { threadId }],
+    [FILE_PATHS.read, { threadId, path: "notes.txt" }],
+  ] as const) {
+    const refused = await ask(path, body, token);
+    expect(await refused.json()).toEqual({ error: { code: "thread_not_found" } });
+  }
 
   // Nor does it get any further by telling an agent there to do it.
   await using gateway = await GatewayRun.open(host, store, { fetch });
