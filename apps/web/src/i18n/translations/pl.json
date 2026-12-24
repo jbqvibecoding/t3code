@@ -1,4 +1,19 @@
 {
+  "c62f9bb562b56070": [
+    "Nieoficjalny fork oparty na kodzie źródłowym ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Nie jest powiązany z ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ", która go nie popiera ani nie utrzymuje."
+  ],
+  "cb0d652b9dbe7e33": "Nieoficjalny fork",
+  "e36a9e484510a94c": "Jak przetwarzamy Twoje dane.",
   "b2b08aa3ac99d43c": [
     [
       "count",

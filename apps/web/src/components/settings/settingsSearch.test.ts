@@ -160,6 +160,25 @@ describe("searchSettings", () => {
     expect(available.map((item) => item.id).filter((id) => gatedIds.has(id))).toEqual([]);
   });
 
+  it("offers nothing of T3's own on a computer that belongs to an agent", () => {
+    const aboutT3Code = ["guest-links", "cli-command", "mobile-app", "welcome-page"];
+    const shown = (isAgentsComputer: boolean) =>
+      filterAvailableSettingsSearchItems({
+        hasCloudPublicConfig: false,
+        hasEnvironment: true,
+        hasPrimaryEnvironment: true,
+        hasProviderSettingsEnvironment: true,
+        canManageLocalBackend: true,
+        isWslSettingsRowVisible: false,
+        hasThreadAutoSettlement: false,
+        isAgentsComputer,
+      })
+        .map((item) => item.id)
+        .filter((id) => aboutT3Code.includes(id));
+    expect(shown(false)).toEqual(aboutT3Code);
+    expect(shown(true)).toEqual([]);
+  });
+
   it("finds keybinding commands by label, command id, and default key", () => {
     expect(searchSettings("toggle sidebar")[0]?.id).toBe("keybinding-sidebar.toggle");
     expect(searchSettings("sidebar.toggle")[0]?.id).toBe("keybinding-sidebar.toggle");

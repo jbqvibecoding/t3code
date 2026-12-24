@@ -33,12 +33,14 @@ import {
   useUpdateScopedSettings,
 } from "./useScopedSettings";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
+import { useAgentsComputerId } from "~/state/agentLink";
 import { firstManagedDenial, usePrimaryManagedPolicy } from "~/state/managedPolicy";
 import { threadPopoutsSupported } from "~/threadPopoutStore";
 
 /** Features still settling in. */
 export function LabsSettingsPanel() {
   const gt = useGT();
+  const isAgentsComputer = useAgentsComputerId() !== null;
   return (
     <SettingsPageContainer>
       <SettingsSection id="beta" title={gt`Beta`}>
@@ -46,7 +48,11 @@ export function LabsSettingsPanel() {
         <ThreadGroupsRow />
         {threadPopoutsSupported ? <ThreadPopoutWindowsRow /> : null}
         {/* Clerk is only mounted when this build has T3 Connect. */}
-        {hasCloudPublicConfig() ? <GuestLinksRowWithSignIn /> : <GuestLinksRow />}
+        {isAgentsComputer ? null : hasCloudPublicConfig() ? (
+          <GuestLinksRowWithSignIn />
+        ) : (
+          <GuestLinksRow />
+        )}
         <WorkflowsRow />
         <WorkflowSkippedRunsRow />
         <BackgroundCompactionRow />

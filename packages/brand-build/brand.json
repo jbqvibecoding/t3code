@@ -1,0 +1,13 @@
+{
+  "name": "Demo Agent",
+  "id": "demoagent",
+  "publisher": "Demo Publisher",
+  "appId": "com.example.demoagent",
+  "version": "1.0.0",
+  "website": "https://example.com",
+  "help": "https://example.com/help",
+  "privacy": "https://example.com/privacy",
+  "service": "https://agent.example.com",
+  "downloads": "https://example.com/downloads",
+  "icon": "icon.png"
+}

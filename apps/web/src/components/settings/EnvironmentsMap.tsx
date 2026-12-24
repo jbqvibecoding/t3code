@@ -255,11 +255,12 @@ function useConnectMachines() {
   }, []);
   const machines = useRetainedRelayEnvironments();
   // A failed listing is not an account with no machines: say so, with a way to ask again.
-  const message = discovery.refreshing
-    ? null
-    : discovery.offline && !discovery.listed
-      ? gt`You appear to be offline.`
-      : thrownErrorMessage(Option.getOrNull(discovery.error), m);
+  const message =
+    !hasCloudPublicConfig() || discovery.refreshing
+      ? null
+      : discovery.offline && !discovery.listed
+        ? gt`You appear to be offline.`
+        : thrownErrorMessage(Option.getOrNull(discovery.error), m);
   return {
     machines,
     problem: message === null ? null : { message, retry: () => void refresh() },

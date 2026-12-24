@@ -289,7 +289,6 @@ export const make = Effect.gen(function* () {
       projectOrganization: true,
       ignoredFileListing: true,
       ignoredFileSearch: true,
-      triage: true,
       oneTimeSchedules: true,
       freshContext: true,
       scheduledTaskThreadModes: true,
@@ -321,8 +320,10 @@ export const make = Effect.gen(function* () {
       shellThreadFamilies: true,
       shellOlderSettled: true,
       htmlPreviewTheme: true,
-      agentFeedback: true,
-      ...(Option.isSome(yield* agentLinkUrlConfig) ? { agentLink: true } : {}),
+      // Triage and feedback reach T3's own team, who do not look after an agent's app.
+      ...(Option.isSome(yield* agentLinkUrlConfig)
+        ? { agentLink: true }
+        : { triage: true, agentFeedback: true }),
       wsAckWindow: MAX_SOCKET_ACK_WINDOW,
     },
   };

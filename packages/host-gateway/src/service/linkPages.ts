@@ -20,6 +20,8 @@ export interface ProgramAddresses {
   readonly scheme?: string | undefined;
   /** Where each system gets it. */
   readonly downloads: Readonly<Partial<Record<System, string | undefined>>>;
+  /** Browsers do not tell these Macs from the others, whose program does not open on them. */
+  readonly intelMacDownload?: string | undefined;
 }
 
 export interface LinkPagesOptions {
@@ -52,7 +54,7 @@ export function linkPages({ computers, agentName, publicUrl, program }: LinkPage
   const app = new Hono().basePath(PATH);
   app.use(pageHeaders("'self'"));
   const address = `${publicUrl.replace(/^https:\/\//, "")}${PATH}`;
-  const { scheme, downloads } = program;
+  const { scheme, downloads, intelMacDownload } = program;
   const systems = (["mac", "windows", "linux"] as const).filter((system) => downloads[system]);
 
   app.get("/", (context) => {
@@ -83,7 +85,11 @@ export function linkPages({ computers, agentName, publicUrl, program }: LinkPage
           download:
             system === undefined || downloads[system] === undefined
               ? undefined
-              : { system: SYSTEM_NAMES[system], url: downloads[system] },
+              : {
+                  system: SYSTEM_NAMES[system],
+                  url: downloads[system],
+                  intelUrl: system === "mac" ? intelMacDownload : undefined,
+                },
           elsewhere: isElsewhere ? systems.map((system) => SYSTEM_NAMES[system]) : undefined,
         },
       ),
@@ -96,7 +102,9 @@ interface LinkPage {
   readonly code: string;
   readonly address: string;
   readonly appLink: string | undefined;
-  readonly download: { readonly system: string; readonly url: string } | undefined;
+  readonly download:
+    | { readonly system: string; readonly url: string; readonly intelUrl: string | undefined }
+    | undefined;
   /** The page is not open where the program has to run, which is on one of these if any is named. */
   readonly elsewhere: ReadonlyArray<string> | undefined;
 }
@@ -122,7 +130,19 @@ function linkPage(
             : steps([
                 download &&
                   html`下载并安装电脑程序。已经装好的，直接看下一步。
-                  ${button(download.url, `下载 ${download.system} 版`)}`,
+                    ${button(download.url, `下载 ${download.system} 版`)}
+                    ${
+                      download.intelUrl &&
+                      html`<p class="hint">
+                        “关于本机”里写着 Intel 的旧款 Mac，请<a href="${download.intelUrl}"
+                          >下载这个版本</a
+                        >。
+                      </p>`
+                    }
+                    <p class="hint">
+                      它是基于 T3 Code 源代码的非官方改版，与 T3 Tools, Inc.
+                      没有关联，也不由它认可或维护。
+                    </p>`,
                 appLink === undefined
                   ? html`在电脑程序里输入连接码：${strong(code)}`
                   : html`打开电脑程序，再回到这里点“连接”。 ${button(appLink, "连接")}
@@ -157,7 +177,18 @@ function linkPage(
           : steps([
               download &&
                 html`Download and install the program. Skip this if you have it already.
-                ${button(download.url, `Download for ${download.system}`)}`,
+                  ${button(download.url, `Download for ${download.system}`)}
+                  ${
+                    download.intelUrl &&
+                    html`<p class="hint">
+                      An older Mac, with Intel in About This Mac?
+                      <a href="${download.intelUrl}">Download this one</a>.
+                    </p>`
+                  }
+                  <p class="hint">
+                    An unofficial fork based on the T3 Code source code. Not affiliated with,
+                    endorsed by, or maintained by T3 Tools, Inc.
+                  </p>`,
               appLink === undefined
                 ? html`Enter this code in the program on your computer:${strong(code)}`
                 : html`Open the program, then come back here and click Connect.

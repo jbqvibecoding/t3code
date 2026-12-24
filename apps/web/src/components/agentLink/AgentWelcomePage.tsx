@@ -16,6 +16,7 @@ import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { AddPhone } from "./AddPhone";
 import { AgentCodeForm } from "./AgentCodeForm";
 import { AgentLinkStatus } from "./AgentLinkStatus";
+import { ForkNotice } from "./ForkNotice";
 
 /** What the user's agent can hand tasks to. Only these were tried out with approvals on a phone. */
 const WORKER_DRIVERS = ["claudeAgent", "codex"];
@@ -170,13 +171,18 @@ export function AgentWelcomePage({
                   {gt({ context: "verb, finishes setup" })`Done`}
                 </Button>
               </div>
-              {background?.keepRunning ? (
-                <p className="mt-auto pt-12 text-xs leading-relaxed text-muted-foreground">
-                  {background.openAtLogin
-                    ? gt`You can close this window: the app stays on in the background, so your agent can reach this computer, and it opens by itself when you sign in. You can turn off both in Settings.`
-                    : gt`You can close this window: the app stays on in the background, so your agent can reach this computer. You can turn this off in Settings.`}
+              <div className="mt-auto space-y-3 pt-12 leading-relaxed">
+                {background?.keepRunning ? (
+                  <p className="text-xs text-muted-foreground">
+                    {background.openAtLogin
+                      ? gt`You can close this window: the app stays on in the background, so your agent can reach this computer, and it opens by itself when you sign in. You can turn off both in Settings.`
+                      : gt`You can close this window: the app stays on in the background, so your agent can reach this computer. You can turn this off in Settings.`}
+                  </p>
+                ) : null}
+                <p className="text-2xs text-muted-foreground/70">
+                  <ForkNotice />
                 </p>
-              ) : null}
+              </div>
             </div>
           )}
         </div>

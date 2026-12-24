@@ -15,12 +15,19 @@ import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 
 const environmentFor = (
   path: Path.Path,
-  input: { home: string; baseDir: string; platform?: NodeJS.Platform; isPackaged?: boolean },
+  input: {
+    home: string;
+    baseDir: string;
+    platform?: NodeJS.Platform;
+    isPackaged?: boolean;
+    belongsToAgent?: boolean;
+  },
 ) =>
   DesktopEnvironment.DesktopEnvironment.of({
     path,
     platform: input.platform ?? "linux",
     isPackaged: input.isPackaged ?? true,
+    belongsToAgent: input.belongsToAgent ?? false,
     homeDirectory: input.home,
     baseDir: input.baseDir,
     stateDir: path.join(input.baseDir, "userdata"),
@@ -35,6 +42,7 @@ const commandIn = (
     baseDir?: string;
     platform?: NodeJS.Platform;
     isPackaged?: boolean;
+    belongsToAgent?: boolean;
     env?: NodeJS.ProcessEnv;
   },
   spawner?: ChildProcessSpawner.ChildProcessSpawner["Service"],
@@ -160,6 +168,12 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       yield* later.uninstall;
       yield* later.installOnFirstLaunch;
       expect(yield* fs.exists(path.join(laterHome, ".local", "bin", "t3"))).toBe(false);
+
+      // The app of somebody's agent never adds one by itself.
+      const agentHome = yield* fs.makeTempDirectoryScoped();
+      const agents = yield* commandIn({ home: agentHome, env, belongsToAgent: true });
+      yield* agents.installOnFirstLaunch;
+      expect(yield* fs.exists(path.join(agentHome, ".local", "bin", "t3"))).toBe(false);
 
       // An app that ran before left its settings or launcher. Its user may have removed t3 or
       // chosen another, so first launch leaves it to Settings, where Install still works.

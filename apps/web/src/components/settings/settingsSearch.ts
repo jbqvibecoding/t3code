@@ -68,6 +68,8 @@ export interface SettingsSearchItem {
   readonly mcpGatewayOnly?: boolean;
   /** Shown only in an app that belongs to the user's agent. */
   readonly agentsComputerOnly?: boolean;
+  /** Not shown there: about T3 Code itself, needs T3 Connect, or done on the agent's own page. */
+  readonly exceptAgentsComputer?: boolean;
   readonly cloudOnly?: boolean;
   readonly environmentOnly?: boolean;
   readonly providerSettingsOnly?: boolean;
@@ -630,6 +632,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/labs",
     scope: "environment-defaults",
     searchTerms: [msg("beta share guest invite link teammate watch t3 connect tunnel")],
+    exceptAgentsComputer: true,
   },
   {
     id: "workflows-beta",
@@ -1105,6 +1108,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/about",
     searchTerms: [msg("release channel stable latest nightly prerelease")],
     releaseChannelOnly: true,
+    exceptAgentsComputer: true,
   },
   {
     id: "cli-command",
@@ -1112,18 +1116,21 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/about",
     searchTerms: [msg("cli terminal shell path install command line")],
     desktopOnly: true,
+    exceptAgentsComputer: true,
   },
   {
     id: "mobile-app",
     title: msg("Mobile app"),
     to: "/settings/about",
     searchTerms: [msg("phone tablet iPhone iPad iOS Android App Store Google Play QR")],
+    exceptAgentsComputer: true,
   },
   {
     id: "welcome-page",
     title: msg("Welcome page"),
     to: "/settings/about",
     primaryEnvironmentOnly: true,
+    exceptAgentsComputer: true,
     searchTerms: [msg("onboarding setup first run getting started agents import projects")],
   },
   {
@@ -1900,7 +1907,8 @@ export function filterAvailableSettingsSearchItems(
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true) &&
       (!item.mcpGatewayOnly || availability.hasMcpGatewayEnvironment === true) &&
-      (!item.agentsComputerOnly || availability.isAgentsComputer === true),
+      (!item.agentsComputerOnly || availability.isAgentsComputer === true) &&
+      (!item.exceptAgentsComputer || availability.isAgentsComputer !== true),
   );
 }
 

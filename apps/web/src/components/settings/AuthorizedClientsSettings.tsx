@@ -59,6 +59,7 @@ import {
   type ServerClientSessionRecord,
   type ServerPairingLinkRecord,
 } from "~/environments/primary";
+import { useAgentsComputerId } from "~/state/agentLink";
 import { authEnvironment } from "~/state/auth";
 import { readEnvironmentScope } from "~/state/session";
 import { useManagedPolicy, usePrimaryManagedPolicy } from "~/state/managedPolicy";
@@ -615,6 +616,8 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
 }: AuthorizedClientsHeaderActionProps) {
   const gt = useGT();
   const m = useMessages();
+  // The other app would come in through T3 Connect, which an agent's app does not have.
+  const isAgentsComputer = useAgentsComputerId() !== null;
   const pairingDenial = managedCapabilityDenial(
     useManagedPolicy(environmentId),
     "remoteClients",
@@ -687,15 +690,17 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
-      <Button
-        size="xs-multiline"
-        className="max-w-full"
-        variant="outline"
-        onClick={() => openUseInAnotherApp(environmentId)}
-      >
-        <PlugIcon className="size-3" />
-        <T>Use in another app (MCP)</T>
-      </Button>
+      {isAgentsComputer ? null : (
+        <Button
+          size="xs-multiline"
+          className="max-w-full"
+          variant="outline"
+          onClick={() => openUseInAnotherApp(environmentId)}
+        >
+          <PlugIcon className="size-3" />
+          <T>Use in another app (MCP)</T>
+        </Button>
+      )}
       <Button
         size="xs-multiline"
         className="max-w-full"

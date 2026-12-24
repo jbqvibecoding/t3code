@@ -1,4 +1,19 @@
 {
+  "c62f9bb562b56070": [
+    "En inofficiell fork baserad på källkoden till ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Inte ansluten till ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ", som varken stöder eller underhåller den."
+  ],
+  "cb0d652b9dbe7e33": "Inofficiell fork",
+  "e36a9e484510a94c": "Hur vi hanterar dina data.",
   "b2b08aa3ac99d43c": [
     [
       "count",

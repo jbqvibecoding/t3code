@@ -53,6 +53,7 @@ const Environment = z.object({
     .regex(/^[a-z][a-z\d.+-]*$/, APP_SCHEME)
     .optional(),
   DOWNLOAD_MAC: download,
+  DOWNLOAD_MAC_INTEL: download,
   DOWNLOAD_WINDOWS: download,
   DOWNLOAD_LINUX: download,
 });
@@ -77,6 +78,7 @@ export function serviceSettings(environment: NodeJS.ProcessEnv): ServiceSettings
         windows: variables.DOWNLOAD_WINDOWS,
         linux: variables.DOWNLOAD_LINUX,
       },
+      intelMacDownload: variables.DOWNLOAD_MAC_INTEL,
     },
   };
 }
