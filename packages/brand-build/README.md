@@ -102,6 +102,7 @@ Windows 这几项用的是微软的签名服务（Azure Artifact Signing，原�
 
 ## 已知限制
 
+- **太旧的系统装不上。** 要 macOS 13、Windows 10，Linux 要 Ubuntu 24.04 或 Debian 13，更新的都行。
 - **T3 Connect 和 T3 的手机 App 不在里面**，它们属于 T3。
 - **只能在本机干活。** T3 Code 还能连 SSH 远程机器和 Windows 里的 WSL，那需要另外打命令行包，现在没有。
 - **“复制对话链接”得到的是你官网下的网址**，在程序里打开没问题，在浏览器里没有这个页面。
